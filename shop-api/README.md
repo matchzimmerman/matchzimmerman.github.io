@@ -49,3 +49,13 @@ Catalog, production, fulfillment, and shipping
 ## OBAS Foundry demo
 
 The private prototype can generate procedural OBAS print sources and request Printful mockup tasks for candidate physical products without publishing products to the store.
+
+## Tax (Stripe Tax)
+
+With STRIPE_AUTOMATIC_TAX=true, checkout creates a Stripe Customer carrying the Printful
+shipping address so Stripe Tax calculates on the destination, not the card's billing address.
+Shipping is sent as a Stripe shipping option with tax code txcd_92010001 so each state's own
+shipping rule applies. Product lines use STRIPE_PRODUCT_TAX_CODE (default txcd_99999999,
+General - Tangible Goods) with tax_behavior=exclusive.
+
+Offline QA (no network, mocked Stripe/Printful): `node --test shop-api/test/checkout.test.js`

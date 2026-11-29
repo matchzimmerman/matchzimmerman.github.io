@@ -131,21 +131,69 @@ async function stripeRequest(path, options) {
   return payload;
 }
 
+// Stripe Tax product codes. Physical goods default to "General - Tangible Goods";
+// override per deployment with STRIPE_PRODUCT_TAX_CODE (e.g. a clothing code) once confirmed.
+var PRODUCT_TAX_CODE = process.env.STRIPE_PRODUCT_TAX_CODE || "txcd_99999999";
+// Stripe's shipping tax code lets Stripe Tax apply each state's own shipping taxability rule.
+var SHIPPING_TAX_CODE = "txcd_92010001";
+
+function automaticTaxEnabled() {
+  return String(process.env.STRIPE_AUTOMATIC_TAX || "").toLowerCase() === "true";
+}
+
 function appendLineItem(form, index, item) {
   form.append("line_items[" + index + "][price_data][currency]", "usd");
   form.append("line_items[" + index + "][price_data][unit_amount]", String(Math.round(item.price * 100)));
+  form.append("line_items[" + index + "][price_data][tax_behavior]", "exclusive");
   form.append("line_items[" + index + "][price_data][product_data][name]", item.name);
+  form.append("line_items[" + index + "][price_data][product_data][tax_code]", PRODUCT_TAX_CODE);
   form.append("line_items[" + index + "][price_data][product_data][metadata][printful_sync_variant_id]", String(item.variantId));
   form.append("line_items[" + index + "][quantity]", String(item.qty));
 }
 
-async function createStripeSession(validatedItems, shipping, recipient, printfulOrderId, orderRef) {
+function appendShippingOption(form, shipping) {
+  var p = "shipping_options[0][shipping_rate_data]";
+  form.append(p + "[type]", "fixed_amount");
+  form.append(p + "[display_name]", "Standard shipping");
+  form.append(p + "[fixed_amount][amount]", String(Math.round(shipping * 100)));
+  form.append(p + "[fixed_amount][currency]", "usd");
+  form.append(p + "[tax_behavior]", "exclusive");
+  form.append(p + "[tax_code]", SHIPPING_TAX_CODE);
+}
+
+// Stripe Tax uses a customer's shipping address before billing address. Creating the
+// customer with the same address Printful ships to makes tax follow the destination.
+async function createStripeCustomer(recipient, orderRef) {
+  var form = new URLSearchParams();
+  form.append("name", recipient.name);
+  form.append("email", recipient.email);
+  if (recipient.phone) form.append("phone", recipient.phone);
+  form.append("shipping[name]", recipient.name);
+  form.append("shipping[address][line1]", recipient.address1);
+  if (recipient.address2) form.append("shipping[address][line2]", recipient.address2);
+  form.append("shipping[address][city]", recipient.city);
+  if (recipient.state_code) form.append("shipping[address][state]", recipient.state_code);
+  form.append("shipping[address][postal_code]", recipient.zip);
+  form.append("shipping[address][country]", recipient.country_code);
+  form.append("metadata[order_ref]", orderRef);
+  return stripeRequest("/customers", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: form.toString()
+  });
+}
+
+function buildSessionForm(validatedItems, shipping, recipient, printfulOrderId, orderRef, customerId) {
   var form = new URLSearchParams();
   form.append("mode", "payment");
   form.append("success_url", BASE_URL + "/shop/success/?session_id={CHECKOUT_SESSION_ID}");
   form.append("cancel_url", BASE_URL + "/shop/?checkout=cancelled");
   form.append("client_reference_id", orderRef);
-  form.append("customer_email", recipient.email);
+  if (customerId) {
+    form.append("customer", customerId);
+  } else {
+    form.append("customer_email", recipient.email);
+  }
   form.append("billing_address_collection", "auto");
   form.append("expires_at", String(Math.floor(Date.now() / 1000) + 3600));
   form.append("metadata[printful_order_id]", String(printfulOrderId));
@@ -153,7 +201,7 @@ async function createStripeSession(validatedItems, shipping, recipient, printful
   form.append("payment_intent_data[metadata][printful_order_id]", String(printfulOrderId));
   form.append("payment_intent_data[metadata][order_ref]", orderRef);
 
-  if (String(process.env.STRIPE_AUTOMATIC_TAX || "").toLowerCase() === "true") {
+  if (automaticTaxEnabled()) {
     form.append("automatic_tax[enabled]", "true");
   }
 
@@ -162,14 +210,17 @@ async function createStripeSession(validatedItems, shipping, recipient, printful
     appendLineItem(form, index++, item);
   });
 
-  if (shipping > 0) {
-    appendLineItem(form, index++, {
-      name: "Standard shipping",
-      price: shipping,
-      qty: 1,
-      variantId: "shipping"
-    });
+  if (shipping > 0) appendShippingOption(form, shipping);
+  return form;
+}
+
+async function createStripeSession(validatedItems, shipping, recipient, printfulOrderId, orderRef) {
+  var customerId = null;
+  if (automaticTaxEnabled()) {
+    var customer = await createStripeCustomer(recipient, orderRef);
+    customerId = customer.id;
   }
+  var form = buildSessionForm(validatedItems, shipping, recipient, printfulOrderId, orderRef, customerId);
 
   return stripeRequest("/checkout/sessions", {
     method: "POST",
@@ -441,3 +492,11 @@ module.exports = async function handler(req, res) {
 // Stripe webhook signatures require the exact raw request body.
 // Checkout JSON is parsed manually above, so Vercel's body parser can stay disabled safely.
 module.exports.config = { api: { bodyParser: false } };
+
+// Exposed for offline QA tests only (shop-api/test). Not routed.
+module.exports._internal = {
+  buildSessionForm: buildSessionForm,
+  verifyStripeSignature: verifyStripeSignature,
+  fulfillSession: fulfillSession,
+  startCheckout: startCheckout
+};
