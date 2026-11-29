@@ -217,8 +217,15 @@ function buildSessionForm(validatedItems, shipping, recipient, printfulOrderId, 
 async function createStripeSession(validatedItems, shipping, recipient, printfulOrderId, orderRef) {
   var customerId = null;
   if (automaticTaxEnabled()) {
-    var customer = await createStripeCustomer(recipient, orderRef);
-    customerId = customer.id;
+    try {
+      var customer = await createStripeCustomer(recipient, orderRef);
+      customerId = customer.id;
+    } catch (error) {
+      // A restricted key without customer_write must not block checkout.
+      // Fall back to billing-address tax basis (pre-#24 behavior) and log for follow-up.
+      console.warn("[mz-shop] customer create failed; tax falls back to billing address:", error.status || "", error.message || "");
+      customerId = null;
+    }
   }
   var form = buildSessionForm(validatedItems, shipping, recipient, printfulOrderId, orderRef, customerId);
 
@@ -484,7 +491,13 @@ module.exports = async function handler(req, res) {
     return send(res, 404, { ok: false, error: "Checkout route not found." });
   } catch (error) {
     var status = error.code === "STRIPE_NOT_CONFIGURED" ? 503 : (error.status || 400);
-    return send(res, status, { ok: false, error: error.message || "Checkout failed." });
+    var message = error.message || "Checkout failed.";
+    // Never show raw Stripe/Printful API errors (account IDs, key prefixes) to shoppers.
+    if (error.payload || error.name === "PrintfulError") {
+      console.error("[mz-shop] upstream error:", status, message);
+      message = "Checkout is temporarily unavailable. Please try again shortly.";
+    }
+    return send(res, status, { ok: false, error: message });
   }
 };
 
