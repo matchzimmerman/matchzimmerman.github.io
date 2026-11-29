@@ -34,7 +34,10 @@ function mockFetch(opts) {
     if (url.indexOf("api.printful.com/orders/9001/confirm") >= 0) return ok({ result: { id: 9001, status: "pending" } });
     if (url.indexOf("api.printful.com/orders/9001") >= 0 && method === "DELETE") return ok({ result: { id: 9001, status: "canceled" } });
     if (url.indexOf("api.printful.com/orders/9001") >= 0) return ok({ result: { id: 9001, status: opts.printfulStatus || "draft" } });
-    if (url.indexOf("api.stripe.com/v1/customers") >= 0) return ok({ id: "cus_offline" });
+    if (url.indexOf("api.stripe.com/v1/customers") >= 0) {
+      if (opts.customerFails) return fail({ error: { message: "Permission denied. The provided key 'rk_live_...' does not have customer_write on account 'acct_X'" } }, 403);
+      return ok({ id: "cus_offline" });
+    }
     if (url.indexOf("api.stripe.com/v1/checkout/sessions/") >= 0) {
       return ok({ id: "cs_offline", payment_status: opts.paid === false ? "unpaid" : "paid", livemode: !!opts.livemode, metadata: { printful_order_id: "9001", order_ref: "MZ-T" } });
     }
@@ -194,4 +197,26 @@ test("Unpaid session is never fulfilled", async function () {
   var out = await mod._internal.fulfillSession("cs_offline");
   assert.strictEqual(out.paid, false);
   assert.strictEqual(confirms(calls), 0);
+});
+
+test("Restricted key without customer_write: checkout still opens, falls back to customer_email", async function () {
+  var mod = load({ tax: "true" });
+  var calls = mockFetch({ customerFails: true });
+  var r = res();
+  await mod(checkoutReq(MD), r);
+  assert.strictEqual(r.statusCode, 200, r.body);
+  var s = bodyOf(calls, "/v1/checkout/sessions");
+  assert.strictEqual(s.get("customer"), null);
+  assert.strictEqual(s.get("customer_email"), "t@example.com");
+  assert.strictEqual(s.get("automatic_tax[enabled]"), "true");
+});
+
+test("Upstream Stripe errors are not shown to shoppers", async function () {
+  var mod = load({});
+  mockFetch({ stripeFails: true });
+  var r = res();
+  await mod(checkoutReq(MD), r);
+  var body = JSON.parse(r.body);
+  assert.ok(body.error.indexOf("Stripe down") < 0);
+  assert.ok(/temporarily unavailable/.test(body.error));
 });
