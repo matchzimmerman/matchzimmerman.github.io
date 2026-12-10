@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MZTV · BIT FIELD 049 · MIXER</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+body{margin:0;background:#0b1112;color:#e9e7e1;font:12px/1.4 'JetBrains Mono',monospace;padding:12px}
+h1{font-size:12px;letter-spacing:.16em;margin:0 0 8px}#st{color:#f2b134;margin-bottom:10px;min-height:2.8em}
+.g{border:1px solid #24393c;border-radius:6px;padding:8px;margin:0 0 10px}.g h2{font-size:10px;letter-spacing:.16em;color:#8f9a98;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center}
+.row{display:grid;grid-template-columns:110px 1fr 52px 60px;gap:8px;align-items:center;margin:3px 0}
+input[type=range]{width:100%}button{background:#0b1112;color:#e9e7e1;border:1px solid #24393c;border-radius:4px;font:11px 'JetBrains Mono',monospace;padding:3px 7px;cursor:pointer}
+button.on{border-color:#f2b134;color:#f2b134}.m{height:6px;background:#24393c;position:relative}.m i{position:absolute;left:0;top:0;bottom:0;background:#7cff9e}
+.sw{display:inline-block;width:12px;height:12px;border:1px solid #24393c;margin-left:3px;vertical-align:middle}.wait{color:#8f9a98}
+</style></head><body>
+<h1>BIT FIELD 049 · PROPOSAL FOR AN INSTALLATION · MIXER</h1>
+<div id="st" class="wait">looking for the piece… (open play.html in this same browser)</div>
+<div><button id="ap">AUTOPILOT</button> <span id="eras"></span> <span id="pal"></span></div><br>
+<div id="groups"></div>
+<script>
+{
+const SLUG = "pfai", ch = new BroadcastChannel("mztv-" + SLUG), $ = id => document.getElementById(id);
+let schema = null, last = 0; const els = {};
+const send = m => { ch.postMessage(m); try { localStorage.setItem("mztv-" + SLUG + "-msg", JSON.stringify({m, t: Date.now()})); } catch {} };
+ch.onmessage = e => { const d = e.data; if (d.type === "schema" && !schema) build(d.schema); if (d.type === "state") { last = Date.now(); if (!schema) send({type: "hello"}); else update(d.state); } };
+setInterval(() => { if (Date.now() - last > 1500) { $("st").textContent = "looking for the piece… (open play.html in this same browser)"; $("st").className = "wait"; send({type: "hello"}); } }, 1000);
+send({type: "hello"});
+function build(S) {
+  schema = S; const G = $("groups");
+  for (const g of S) {
+    const box = document.createElement("div"); box.className = "g"; const h = document.createElement("h2"); h.innerHTML = `<span>${g.label}</span>`;
+    const mb = document.createElement("button"); mb.textContent = "AUTO"; mb.onclick = () => send({type: "mode", group: g.group, mode: mb.textContent === "AUTO" ? "MANUAL" : "AUTO"}); h.append(mb); els["mode_" + g.group] = mb; box.append(h);
+    for (const [k, lo, hi, d] of g.controls) {
+      const r = document.createElement("div"); r.className = "row";
+      const lab = document.createElement("span"); lab.textContent = k; const inp = document.createElement("input"); inp.type = "range"; inp.min = lo; inp.max = hi; inp.step = (hi - lo) / 200; inp.value = d;
+      inp.oninput = () => send({type: "set", key: k, value: +inp.value}); inp.ondblclick = () => { inp.value = d; send({type: "set", key: k, value: d}); };
+      const val = document.createElement("span"); const extra = document.createElement("span");
+      if (g.group === "audio") { extra.innerHTML = `<div class=m><i></i></div>`; if (k !== "master") { const mu = document.createElement("button"); mu.textContent = "M"; mu.onclick = () => { mu.classList.toggle("on"); send({type: "mute", bus: k, on: mu.classList.contains("on")}); }; extra.append(mu); } }
+      r.append(lab, inp, val, extra); box.append(r); els[k] = {inp, val, meter: extra.querySelector("i")};
+    }
+    G.append(box);
+  }
+  $("ap").onclick = () => send({type: "autopilot"});
+  for (const e of ["WATCH", "CREW", "STORM", "TRACE", "LONG"]) { const b = document.createElement("button"); b.textContent = e; b.onclick = () => send({type: "transition", era: e}); $("eras").append(b, " "); }
+}
+function update(s) {
+  $("st").className = ""; $("st").textContent = `connected · era ${s.status.era} · on air ${(s.status.onAir / 3600).toFixed(1)} h · ${s.status.events} stone events` + (s.status.wind ? ` · wind ${s.status.wind[0].toFixed(1)} m/s gust ${(s.status.wind[1] || 0).toFixed(1)} from ${Math.round(s.status.wind[2])}°` : " · no wind sample");
+  $("pal").innerHTML = s.palette.map(c => `<span class=sw style="background:${c}"></span>`).join("");
+  for (const [g, m] of Object.entries(s.modes)) { const b = els["mode_" + g]; if (b) { b.textContent = m; b.classList.toggle("on", m === "MANUAL"); } }
+  for (const [k, e] of Object.entries(els)) { if (!e.inp) continue; e.val.textContent = (+s.eff[k]).toFixed(2); if (document.activeElement !== e.inp && s.modes && Object.values(s.modes)) e.inp.value = s.man[k];
+    if (e.meter) { const db = s.meters[k] ?? -120; e.meter.style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + "%"; } }
+}
+}
+</script></body></html>

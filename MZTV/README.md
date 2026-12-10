@@ -421,6 +421,15 @@ Path:
 Live:
 `https://matchzimmerman.github.io/MZTV/sources/bit-field-047-harbour-light-baltimore/`
 
+### BIT FIELD 049 — PROPOSAL FOR AN INSTALLATION
+Authored by Match Zimmerman. An endless broadcast of an installation proposal: a round 28-foot parachute canopy, modelled on the WWII American T-5, held aloft in a white studio by eight fans that follow the live wind at Sainte-Mère-Église (Météo-France model via Open-Meteo). Its 28 lines are clipped to a 68 kg stone, a soldier's body weight, which moves only when the lines pull hard enough to beat friction: most of the time it holds; in gales it slips a fraction of a millimetre or rocks onto an edge and settles back. Nothing is scripted: the canopy, lines and stone are a physics simulation (cloth, interior air pressure, fan jets, stick-slip contact). Eras mutate under pressure built from real gusts and the stone's own events: WATCH, CREW (MZ CAM), STORM, TRACE and LONG TAKE. The skylight follows the Normandy sun. Memory keeps the whole physical state across reloads and unlocks a ghost of the stone's first rest, a hard two-tone print for storms, a plan of the stone's path and a 20-minute long take. Sound comes from the same state: fan motors, low airflow, cloth, the stone's scrape and knock. Stream `index.html` is autonomous; `play.html` + `mixer.html` for steering (separate memory). Params: ?info=0 ?fresh=1 ?audio=0 ?seed=N ?rate=N ?lines=N ?ff=H ?capture=1 ?live=0 ?era=NAME
+
+Path:
+`sources/bit-field-049-proposal-for-an-installation/index.html`
+
+Live:
+`https://matchzimmerman.github.io/MZTV/sources/bit-field-049-proposal-for-an-installation/`
+
 ### 48 PLANT · SPECIMEN 001 — MZ.Claude candidate
 One independent build for the HARIL 48 PLANT multi-agent brief. A painted, fabricated botanical specimen grows for 48 hours inside the weather made by the practice that built it. Site and archive commits plus HARIL timeline metadata since 2022 are lived inside 48 phenological hours, and live commits and intake arrive as present weather. Activity becomes water, project branches become light from their own sides, corrections become stress, new and returning projects break buds, and breakthroughs flower. Growth is irreversible: kinks, dormancy rings, scars, fallen leaves and leaf generations stay. The life is event-sourced (seed + ledger + live log), so it survives restarts and can be reconstructed at any hour. v2 grows it out of the floor of an all-white cyclorama, filmed by four cube camera-drones and cut like a nature documentary. It includes event shots, time-lapse passages, a surveillance bay of every drone's feed with a studio plan, and a final composed portrait that holds at hour 48. v1 (potted, turntable) is kept as `v1.html`.
 
