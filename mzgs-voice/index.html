@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MZ GROUND SURVEY · Voice Intake</title>
+<style>
+  :root { --bg:#0f1110; --panel:#181b19; --line:#2b302d; --ink:#e9ece8; --dim:#8b938d; --accent:#d9ff5a; --rec:#ff4d3d; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink);
+         font:16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+         display:flex; align-items:center; justify-content:center; padding:24px; }
+  main { width:100%; max-width:520px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:28px; }
+  .eyebrow { font:12px/1 ui-monospace, Menlo, monospace; letter-spacing:.14em; color:var(--dim); text-transform:uppercase; }
+  h1 { font-size:22px; margin:8px 0 6px; font-weight:600; }
+  .prompt { color:var(--dim); margin:0 0 22px; }
+  label { display:block; font-size:13px; color:var(--dim); margin:14px 0 6px; }
+  input, textarea { width:100%; background:#0f1110; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:10px 12px; font:inherit; }
+  textarea { resize:vertical; min-height:64px; }
+  .deck { margin:24px 0 8px; display:flex; flex-direction:column; align-items:center; gap:14px; }
+  .clock { font:600 40px/1 ui-monospace, Menlo, monospace; font-variant-numeric:tabular-nums; }
+  .clock small { font-size:15px; color:var(--dim); font-weight:400; }
+  canvas { width:100%; height:48px; display:block; }
+  .rec { width:84px; height:84px; border-radius:50%; border:3px solid var(--ink); background:transparent; cursor:pointer; display:grid; place-items:center; }
+  .rec span { width:58px; height:58px; border-radius:50%; background:var(--rec); transition:all .15s; }
+  .rec.on span { width:30px; height:30px; border-radius:6px; }
+  .rec:disabled { opacity:.35; cursor:default; }
+  .status { min-height:24px; text-align:center; color:var(--dim); font-size:14px; }
+  audio { width:100%; margin-top:6px; }
+  .row { display:flex; gap:10px; margin-top:16px; }
+  button.btn { flex:1; padding:12px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--ink); font:inherit; cursor:pointer; }
+  button.primary { background:var(--accent); color:#111; border-color:var(--accent); font-weight:600; }
+  button.btn:disabled { opacity:.4; cursor:default; }
+  .hidden { display:none !important; }
+  .done { text-align:center; padding:20px 0 6px; }
+  .done h2 { margin:0 0 6px; font-size:20px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">MZ GROUND SURVEY · Voice Intake</div>
+  <h1 id="title">Record a field note</h1>
+  <p class="prompt" id="prompt"></p>
+
+  <section id="form">
+    <label for="name">Your name</label>
+    <input id="name" autocomplete="name" placeholder="e.g. John">
+
+    <label for="note">What is this about? <span style="opacity:.7">(optional)</span></label>
+    <textarea id="note" placeholder="Place, building, era, memory…"></textarea>
+
+    <div class="deck">
+      <div class="clock" id="clock">0:00 <small id="limit"></small></div>
+      <canvas id="meter" width="520" height="48"></canvas>
+      <button class="rec" id="recBtn" aria-label="Start recording"><span></span></button>
+      <div class="status" id="status">Press the red button to start.</div>
+    </div>
+
+    <audio id="playback" controls class="hidden"></audio>
+
+    <div class="row hidden" id="actions">
+      <button class="btn" id="redo">Record again</button>
+      <button class="btn primary" id="submit">Submit</button>
+    </div>
+  </section>
+
+  <section id="done" class="done hidden">
+    <h2>Received. Thank you.</h2>
+    <p class="prompt" id="doneText">Your recording has been saved.</p>
+    <button class="btn" id="another">Record another</button>
+  </section>
+</main>
+
+<script>
+/* ===================== CONFIG — edit these ===================== */
+const CONFIG = {
+  ENDPOINT: "https://script.google.com/macros/s/AKfycbwqSV59Ucbp0fCULY0H_bA5mTFm5ZrRjBDiSjA8Zuv9A7jMfLzJcJ9blW1v3k2W9zlL/exec",   // ends in /exec
+  KEY: "99e5b7df8d824375",
+  MAX_SECONDS: 600,                                   // recording limit (600 = 10 min)
+  TITLE: "Record a field note",
+  PROMPT: "Talk about what you remember of the place: what stood there, when, who used it, and how it changed. Speak as long as you like, up to the limit."
+};
+/* =============================================================== */
+
+const $ = id => document.getElementById(id);
+$("title").textContent = CONFIG.TITLE;
+$("prompt").textContent = CONFIG.PROMPT;
+const fmt = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+$("limit").textContent = "/ " + fmt(CONFIG.MAX_SECONDS);
+
+try { $("name").value = localStorage.getItem("mzgs_voice_name") || ""; } catch (e) {}
+
+let recorder, stream, chunks = [], blob = null, mime = "", started = 0, elapsed = 0, tick, audioCtx, analyser, raf;
+
+function pickMime() {
+  const opts = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+  for (const m of opts) if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+  return "";
+}
+
+function setStatus(t) { $("status").textContent = t; }
+
+async function start() {
+  if (!window.MediaRecorder || !navigator.mediaDevices) {
+    setStatus("This browser can't record audio. Try Chrome, Safari or Firefox."); return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+  } catch (e) {
+    setStatus("Microphone access was blocked. Allow it in the browser's address bar and try again."); return;
+  }
+  mime = pickMime();
+  recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  mime = recorder.mimeType || mime || "audio/webm";
+  chunks = [];
+  recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  recorder.onstop = finish;
+  recorder.start(1000);
+
+  started = Date.now(); elapsed = 0;
+  tick = setInterval(() => {
+    elapsed = (Date.now() - started) / 1000;
+    $("clock").firstChild.nodeValue = fmt(elapsed) + " ";
+    if (elapsed >= CONFIG.MAX_SECONDS) stop();
+  }, 250);
+
+  meter(stream);
+  $("recBtn").classList.add("on");
+  $("recBtn").setAttribute("aria-label", "Stop recording");
+  setStatus("Recording… press again to stop.");
+  $("playback").classList.add("hidden");
+  $("actions").classList.add("hidden");
+}
+
+function stop() {
+  if (recorder && recorder.state !== "inactive") recorder.stop();
+  clearInterval(tick);
+  cancelAnimationFrame(raf);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  if (audioCtx) audioCtx.close().catch(() => {});
+  $("recBtn").classList.remove("on");
+  $("recBtn").setAttribute("aria-label", "Start recording");
+}
+
+function finish() {
+  blob = new Blob(chunks, { type: mime });
+  $("playback").src = URL.createObjectURL(blob);
+  $("playback").classList.remove("hidden");
+  $("actions").classList.remove("hidden");
+  $("recBtn").disabled = true;
+  setStatus(elapsed >= CONFIG.MAX_SECONDS ? "Time limit reached. Listen back, then submit." : "Listen back, then submit — or record again.");
+}
+
+function meter(s) {
+  const c = $("meter"), g = c.getContext("2d");
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser(); analyser.fftSize = 1024;
+    audioCtx.createMediaStreamSource(s).connect(analyser);
+  } catch (e) { return; }
+  const buf = new Uint8Array(analyser.fftSize);
+  const draw = () => {
+    analyser.getByteTimeDomainData(buf);
+    g.clearRect(0, 0, c.width, c.height);
+    g.strokeStyle = "#d9ff5a"; g.lineWidth = 2; g.beginPath();
+    for (let i = 0; i < buf.length; i++) {
+      const x = i / buf.length * c.width, y = buf[i] / 255 * c.height;
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+    raf = requestAnimationFrame(draw);
+  };
+  draw();
+}
+
+function reset() {
+  blob = null; chunks = []; elapsed = 0;
+  $("clock").firstChild.nodeValue = "0:00 ";
+  $("playback").classList.add("hidden");
+  $("actions").classList.add("hidden");
+  $("recBtn").disabled = false;
+  const g = $("meter").getContext("2d"); g.clearRect(0, 0, 520, 48);
+  setStatus("Press the red button to start.");
+}
+
+function toBase64(b) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(",")[1]);
+    r.onerror = rej;
+    r.readAsDataURL(b);
+  });
+}
+
+function offerDownload() {
+  const ext = mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "field-note-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + "." + ext;
+  a.textContent = "download it here";
+  $("status").textContent = "Upload failed — nothing is lost. Try Submit again, or ";
+  $("status").appendChild(a);
+  $("status").appendChild(document.createTextNode(" and email it."));
+}
+
+async function submit() {
+  const name = $("name").value.trim();
+  if (!name) { setStatus("Please add your name first."); $("name").focus(); return; }
+  if (!blob) return;
+  try { localStorage.setItem("mzgs_voice_name", name); } catch (e) {}
+
+  $("submit").disabled = true; $("redo").disabled = true;
+  setStatus("Uploading…");
+  try {
+    const payload = {
+      key: CONFIG.KEY, name, note: $("note").value.trim(),
+      durationSec: Math.round(elapsed), mimeType: mime, data: await toBase64(blob)
+    };
+    const r = await fetch(CONFIG.ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },   // avoids a CORS preflight
+      body: JSON.stringify(payload)
+    });
+    const out = await r.json();
+    if (!out.ok) throw new Error(out.error || "upload failed");
+    $("form").classList.add("hidden");
+    $("done").classList.remove("hidden");
+    $("doneText").textContent = "Saved as " + out.fileName;
+  } catch (e) {
+    console.error(e);
+    offerDownload();
+  } finally {
+    $("submit").disabled = false; $("redo").disabled = false;
+  }
+}
+
+$("recBtn").onclick = () => (recorder && recorder.state === "recording") ? stop() : start();
+$("redo").onclick = reset;
+$("submit").onclick = submit;
+$("another").onclick = () => { $("note").value = ""; reset(); $("done").classList.add("hidden"); $("form").classList.remove("hidden"); };
+// Warn before closing the tab if there's an unsent recording.
+window.addEventListener("beforeunload", e => {
+  if (blob && $("done").classList.contains("hidden")) { e.preventDefault(); e.returnValue = ""; }
+});
+</script>
+</body>
+</html>
