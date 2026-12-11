@@ -102,7 +102,20 @@ function pickMime() {
 
 function setStatus(t) { $("status").textContent = t; }
 
+let starting = false;
+
 async function start() {
+  if (starting) return;
+  starting = true;
+  $("recBtn").disabled = true;               // lock the button while the mic spins up
+  setStatus("Starting microphone…");
+  try { await begin(); } finally {
+    starting = false;
+    if (!blob) $("recBtn").disabled = false;
+  }
+}
+
+async function begin() {
   if (!window.MediaRecorder || !navigator.mediaDevices) {
     setStatus("This browser can't record audio. Try Chrome, Safari or Firefox."); return;
   }
@@ -236,7 +249,13 @@ async function submit() {
   }
 }
 
-$("recBtn").onclick = () => (recorder && recorder.state === "recording") ? stop() : start();
+$("recBtn").onclick = () => {
+  if (starting) return;
+  if (recorder && recorder.state === "recording") {
+    if (Date.now() - started < 700) return;  // ignore an accidental double-click right after starting
+    stop();
+  } else start();
+};
 $("redo").onclick = reset;
 $("submit").onclick = submit;
 $("another").onclick = () => { $("note").value = ""; reset(); $("done").classList.add("hidden"); $("form").classList.remove("hidden"); };
