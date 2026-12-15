@@ -2,6 +2,8 @@
 
 **Environment Study 001 · 23 October 2026**
 
+**Status:** early prototype, kept online as an archive. MZ.Human isn't happy with it, and it is not a style or build reference (screen-space print; no memory, rupture or audio hardening).
+
 Browser source / visitor entry:
 https://matchzimmerman.com/MZTV/sources/kaaterskill-falls/
 

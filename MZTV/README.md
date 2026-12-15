@@ -321,7 +321,9 @@ Path:
 Live:
 `https://matchzimmerman.github.io/MZTV/sources/bit-field-031-headland/`
 
-### BIT FIELD 032 — MZ WORLD · CROSSING
+### BIT FIELD 032 — MZ WORLD · CROSSING (rejected test, archive only)
+**Rejected test (MZ.Human, 2026-10-23).** Kept online as an archive; not a style or build reference.
+
 A cable ferry on a tidal river through Maryland salt marsh, printed through HEADLAND's linocut OBAS pass, under the real Eastern Shore sun, moon and live weather, with a modelled tide that raises and lowers the whole river. The ferry hauls itself along a cable and crosses only when someone is aboard or waiting on the other side. Cars and walkers arrive at both landings with morning and evening peaks; after hours they come to a dark landing and turn back. A ferryman works the day and ties up at night. Herons stalk the shallows and lift when the ferry comes close, and ospreys dive. The crossing remembers which landing is busy at which hour, and the ferryman crosses empty to wait there. Seven observational cameras cut on the 16th note. The tide sets the tempo, the ferry's position walks the bass, the sheave knocks, and wake slaps thump on the pilings. Rarely, the river is alive: an ink-dark second ferry crosses at dusk and sinks, the herons all turn to watch, the river breathes at slack water, and the church bell tolls with nobody inside. Tension ends in a still river and a rupture into new inks, line grammar and harmonic centre. Params: ?info=0 ?fresh=1 ?audio=0 ?seed=N ?rate=N ?lines=N ?ff=MIN ?hour=H ?cam=N ?live=0 ?capture=1
 
 Path:
@@ -339,14 +341,14 @@ Path:
 Live:
 `https://matchzimmerman.github.io/MZTV/sources/bit-field-033-sruthan/`
 
-### BIT FIELD 034 — MZ WORLD · LOCH RAVEN (review candidate, 2026-10-23)
-A sculpted print-world at Loch Raven Dam in Baltimore County. A nameless dam keeper follows symbolic crest-road rounds and checks gauges, while reservoir stage and spillway flow are clearly marked **modelled** rather than measured. Bar length responds to the synthetic flow index; nine autonomous observational cameras follow concrete, water, wooded banks and the keeper. The print employs six chromatic inks and surface-anchored hydraulic engraving, with a home colourway called **LOCH RAVEN SLATE**. One rare apparition, **WARREN BELOW**, offers sparse unlabelled shapes at low modelled water; this is an imaginative memory of the documented upstream town, **not** a claim that Warren lies under the dam or that the outlines are surveyed. Memory retains rain, inspections and event conditions, and rupture changes inks and music. **NOT LIVE / NOT APPROVED FOR DEPLOYMENT.** Only static JS parse verified; browser/OBS and audio tests pending.
+### BIT FIELD 034 — MZ WORLD · LOCH RAVEN (published 2026-10-23)
+A sculpted print-world at Loch Raven Dam in Baltimore County. A nameless dam keeper follows symbolic crest-road rounds and checks gauges, while reservoir stage and spillway flow are clearly marked **modelled** rather than measured. Bar length responds to the synthetic flow index; nine autonomous observational cameras follow concrete, water, wooded banks and the keeper. The print employs six chromatic inks and surface-anchored hydraulic engraving, with a home colourway called **LOCH RAVEN SLATE**. One rare apparition, **WARREN BELOW**, offers sparse unlabelled shapes at low modelled water; this is an imaginative memory of the documented upstream town, **not** a claim that Warren lies under the dam or that the outlines are surveyed. Memory retains rain, inspections and event conditions, and rupture changes inks and music. **Published to main on 2026-10-23; approved by MZ.Human.**
 
 Path:
 `sources/bit-field-034-loch-raven/index.html`
 
-Status:
-`mz-world/loch-raven-034` branch only — see its `README.md` for limitations and test gate.
+Live:
+`https://matchzimmerman.github.io/MZTV/sources/bit-field-034-loch-raven/`
 
 ### BIT FIELD 036 — MZ WORLD · TO SEE WHAT SEALS SEE
 The opening poem of the chapbook *To See What Seals See*, as a living print of the Inverin shore seen from Galway Bay. Damp sand and seaweed-draped rocks under a live tide (Open-Meteo's sea-level model, or two harmonics when it doesn't answer — labelled, never a prediction); the farm's fields rising behind with drystone walls, a painted green gate, eleven haystacks, the house and the green hay barn; an unnamed Irish Naval patrol vessel riding to her anchor. The thread is a plastic bottle with a rolled sheet of ship's stationery (never readable): it drifts on wind, swell and tidal current, strands, refloats, goes out of sight past the ship and comes back, and where it is picks the bass. Two of us come down at low water to turn stones (crabs and eels), find the bottle, leave a cairn of turned stones that stands for two days, put it back to sea; later a call brings the ship's inflatable in to the slip, clipping peaks and skipping troughs, and takes us out to tea. Seals haul out on the reef as the tide uncovers it, spy in the water, and remember where they were disturbed. Ten observational operators include DECK (the home from the bay) and the seal's eye: lenses on the waterline, printed over-under with a meniscus, the sound going under with them. Rarely, the seals all turn to look at the home, a lamp on the ship and a lamp in the house speak across the bay, the haystacks bow to the bay, or the bay fills with bottles adrift. Tension ends in a still bay and a rupture into new inks (new: Wrack, Stationery, Haystack), line grammar and harmonic centre. Params: ?info=0 ?fresh=1 ?audio=0 ?seed=N ?rate=N ?lines=N ?ff=MIN ?hour=H ?cam=N ?live=0 ?capture=1
@@ -450,7 +452,9 @@ Path:
 This directory is the source of truth for MZTV broadcast-source code. Experimental local copies should be promoted here once they become part of the MZTV system.
 
 
-### MZ WORLD · KAATERSKILL FALLS — Environment Study 001 (2026-10-23)
+### MZ WORLD · KAATERSKILL FALLS — Environment Study 001 (2026-10-23, early prototype)
+**Early prototype, kept online as an archive.** MZ.Human isn't happy with it; it is not a style or build reference.
+
 A new independent explorable Three.js waterfall environment informed by HEADLAND: two-stage Spruce Creek falls, an interpretive forested gorge, 200 modeled stone steps, upper overlook, connecting trails, middle and lower pools. Six-ink print, dynamic observational cameras, walk/free-flight survey modes, local site weather and generated waterfall sound. **Interpretive terrain: authoritative USGS 3DEP/LiDAR and trail alignment are follow-up fidelity gates, not represented as already imported.**
 
 Source: `sources/kaaterskill-falls/` · [Live visitor entry](https://matchzimmerman.com/MZTV/sources/kaaterskill-falls/) · [Research/data notes](sources/kaaterskill-falls/README.md)

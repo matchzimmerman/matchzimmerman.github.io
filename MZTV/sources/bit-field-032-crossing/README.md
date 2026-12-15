@@ -1,5 +1,7 @@
 # MZTV · BIT FIELD 032 · MZ WORLD · CROSSING
 
+**Status:** rejected test (MZ.Human, 2026-10-23). It is kept online as an archive only and is not a style or build reference for MZ WORLDS.
+
 A tidal river and a cable ferry on Maryland's Eastern Shore, printed. Built on HEADLAND's engine, including its linocut-through-OBAS print pass, observational crew, dub engine, memory and rupture. The place, the people and the uncanny are all new.
 
 **Live:** https://matchzimmerman.com/MZTV/sources/bit-field-032-crossing/

@@ -2,7 +2,8 @@
 
 One continuous broadcast across eight MZ WORLDS. A drone climbs out of one world into open sky, the print dissolves through an ordered dither, and it dives out of the same sky into the next. Each world keeps its own source, weather, inhabitants, memory and sound. This page only flies a camera through `window.MZ`.
 
-**Status:** branch `mz-world/overflight-044`. Not deployed, not visually approved.
+**Status:** on the live site since 2026-11-08 (also on branch `mz-world/overflight-044`), but not linked from any page. Awaiting MZ.Human's visual approval.
+**Live (unlisted):** https://matchzimmerman.com/MZTV/sources/bit-field-044-overflight/
 **OBS:** Browser Source → this page · 1920×1080 · enable "Control audio via OBS"
 **Params:** `?info=0` · `?fresh=1` · `?audio=0` · `?seed=N` · `?rate=N` · `?lines=N` (default 720; passed to each world) · `?start=slug` · `?capture=1` (drive with `MZH.tick(dt)`)
 **Keys:** **I** info · **M** mute · **R** send the camera up (logged as human intervention)

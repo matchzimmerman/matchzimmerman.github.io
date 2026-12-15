@@ -2,9 +2,9 @@
 
 A lone, unnamed **imaginary dam keeper** at Loch Raven Dam north of Baltimore, observed across a sculpted wooded gorge, concrete dam, road, gauges, reservoir and spillway. A six-ink world built from HEADLAND's engine, with SRUTHÁN v3-style surface-anchored engraved hatching and animated water marks.
 
-**Status (2026-10-23):** GitHub review branch `mz-world/loch-raven-034`. **Not deployed, not published, not approved for broadcast.**
-**Planned live URL after approval/deployment:** `https://matchzimmerman.com/MZTV/sources/bit-field-034-loch-raven/` (NOT LIVE).
-**OBS after deployment:** Browser Source → URL above · 1920×1080 · enable “Control audio via OBS”.
+**Status:** published to main on 2026-10-23 (commit a731b284) and approved by MZ.Human. It is live and appears in THE WATER KEEPS and OVERFLIGHT.
+**Live:** `https://matchzimmerman.com/MZTV/sources/bit-field-034-loch-raven/`
+**OBS:** Browser Source → URL above · 1920×1080 · enable “Control audio via OBS”.
 **Params:** `?info=0` · `?fresh=1` · `?audio=0` · `?seed=N` · `?rate=N` · `?lines=N` (720 desktop; 480 default on small screens; 420–540 for weaker GPUs) · `?ff=MIN` · `?hour=H` · `?cam=N` · `?live=0` (simulated weather) · `?capture=1` (drive with `MZ.tick(dt)` / `MZ.advance(sec)`).
 **Keys:** **I** info · **M** mute · **R** human intervention toward rupture.
 **Console:** `MZ.force('warren' | 'rupture')` · `MZ.cam(0..8)` · `MZ.look([x,y,z],[x,y,z],fov)` · `MZ.rain(mm)` · `MZ.seekHour(h)` · `MZ.ink(i)` · `MZ.grammar({...})`.
