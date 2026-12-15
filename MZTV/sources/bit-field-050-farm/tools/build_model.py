@@ -10,7 +10,7 @@ Reads the measured / mapped Galway farmstead data that SHEEPDOG gathered
   index.html        the block between /*<FARM_MODEL>*/ and /*</FARM_MODEL>*/ is replaced by the
                     compact runtime copy the world builds itself from (so the piece stays one file).
 
-Run from the repo root:  python3 MZTV/sources/bit-field-045-farm/tools/build_model.py
+Run from the repo root:  python3 MZTV/sources/bit-field-050-farm/tools/build_model.py
 Local frame (same as HEADLAND / INVERIN): metres, +x north, +z east, y = elevation (EU-DEM metres).
 Origin = the user-selected SHEEPDOG site anchor, ITM EPSG:2157 506275.05 E, 722460.10 N.
 """

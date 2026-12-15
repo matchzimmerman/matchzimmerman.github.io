@@ -1,4 +1,6 @@
-# MZTV · BIT FIELD 045 · MZ WORLD · FARM (working title)
+# MZTV · BIT FIELD 050 · MZ WORLD · FARM (working title)
+
+**Number:** BIT FIELD 050 (moved from 045 on 2026-12-15, because 045 is SITTERS on main). The branch keeps its name, `mz-world/farm-045`.
 
 **State: NOT VISUALLY APPROVED.** Built to the MZ WORLD HEADLAND standard v1.2. Not deployed to the live site; publication waits for MZ.Human.
 
@@ -6,7 +8,7 @@ Bernard's farm, printed and running in real Galway time. A small hill farm above
 
 It is the SHEEPDOG / BERNARD thread as a live world. The rule from the BERNARD tests carries over: observe, don't direct. No dialogue, no on‑screen story, no cutting to the farmer, and the whistle is rare and low.
 
-**Live:** not published (run locally: serve the repo root, open `MZTV/sources/bit-field-045-farm/`)
+**Live:** not published (run locally: serve the repo root, open `MZTV/sources/bit-field-050-farm/`)
 **OBS:** Browser Source → that URL · 1920×1080 · enable "Control audio via OBS"
 **Params:** `?info=0` · `?fresh=1` · `?audio=0` · `?seed=N` · `?rate=N` · `?lines=N` (internal resolution, default 720; 420–540 for weak GPUs) · `?ff=MIN` (start the clock MIN minutes ahead) · `?hour=H` (start at Galway hour H) · `?cam=N` (hold one operator) · `?live=0` (simulated weather) · `?capture=1` (no rAF; drive with `MZ.tick(dt)` / `MZ.advance(sec)`)
 **Keys:** **I** info · **M** mute · **R** a hand on the farm (pushes toward rupture; logged as human intervention)
