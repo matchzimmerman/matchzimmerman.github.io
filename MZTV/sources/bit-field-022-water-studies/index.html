@@ -324,9 +324,10 @@ const seaM = new THREE.ShaderMaterial({ uniforms: SEAU, side: THREE.DoubleSide,
       for(int i=0;i<5;i++){ float x = float(i-2), a = abs(x), n = a<0.5?0.0:a<1.5?1.3556:2.857, q = a<0.5?0.5333:a<1.5?0.2221:0.01126; vec2 z = s - u*su*n*sign(x); vec3 M = normalize(vec3(-z.x,1.0,-z.y)); float c = dot(M,V); if (c<=0.0) continue; q *= c/M.y; float f = fres(c); vec3 r = reflect(-V,M); r.y = abs(r.y); R += q*f*textureLod(tEnv, octU(r), min(lod, 6.0)).rgb; Fa += q*f; W += q; }
       float seen = smoothstep(0.0,0.02,dot(N,V)); if (W > 1e-3) { R /= W; Fa /= W; } else { R = airR(normalize(vec3(-V.x,0.05,-V.z)))*0.6; Fa = 0.6; }
       // light: sun, moon, flares
-      vec3 L = R; vec3 Es = uSunE*vSh, Em = uMoonE*vSh; L += seen*(min(glint(uSunD, Es, V, N, s, v, 0.00001), vec3(300.0)) + min(glint(uMoonD, Em, V, N, s, v, 0.00001), vec3(300.0)));
+      float cap = mix(300.0, 6.0, smoothstep(60.0, 500.0, dist));   // far off, one pixel holds thousands of facets: no single spike
+      vec3 L = R; vec3 Es = uSunE*vSh, Em = uMoonE*vSh; L += seen*(min(glint(uSunD, Es, V, N, s, v, 0.00001), vec3(cap)) + min(glint(uMoonD, Em, V, N, s, v, 0.00001), vec3(cap)));
       vec3 Ed = 3.14159*textureLod(tEnv, vec2(0.5), 9.0).rgb + Es*max(uSunD.y,0.0) + Em*max(uMoonD.y,0.0), Ef = vec3(0.0);
-      for(int i=0;i<6;i++){ if (uF[i].y < -100.0) continue; vec3 q = uF[i]-vW; float d2 = dot(q,q); vec3 l = q*inversesqrt(d2), E = uFC[i]/d2; L += seen*min(glint(l, E, V, N, s, v, 0.0000002), vec3(300.0)); Ef += E*max(dot(N,l),0.0); }
+      for(int i=0;i<6;i++){ if (uF[i].y < -100.0) continue; vec3 q = uF[i]-vW; float d2 = dot(q,q); vec3 l = q*inversesqrt(d2), E = uFC[i]/d2; L += seen*min(glint(l, E, V, N, s, v, 0.0000002), vec3(cap)); Ef += E*max(dot(N,l),0.0); }
       // the bay itself: R = 0.33 bb/(a+bb) for green-brown coastal Atlantic water
       const vec3 Rw = vec3(0.0075,0.0290,0.0235); L += (1.0-Fa)*0.54*(Ed+Ef)*Rw/3.14159;
       float back = pow(max(dot(normalize(-V.xz), normalize(uSunD.xz+1e-5)),0.0),3.0)*max(uSunD.y,0.0)*(1.0-uSunD.y), thin = max(0.0, vH)*smoothstep(0.0,0.35,dot(s,-u)*-1.0+0.02); L += (1.0-Fa)*Es*back*min(thin,1.5)*vec3(0.004,0.030,0.022);   // low sun through the thin upper part of a wave
