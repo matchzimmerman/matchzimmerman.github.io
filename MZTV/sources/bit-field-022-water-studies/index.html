@@ -257,13 +257,13 @@ function sunTrans(elDeg, mie) {   // the colour of direct sunlight after its pat
   for (let i = 0; i < N; i++) { const b = ((i + 1) / N) ** 2 * L, dx = b - pa, x = (pa + b) / 2; pa = b; const h = Math.max(0, Math.sqrt(r * r + x * x + 2 * r * x * mu) - RG), dr = Math.exp(-h / 8000), dm = Math.exp(-h / 1200), dz = Math.max(0, 1 - Math.abs(h - 25000) / 15000); for (let c = 0; c < 3; c++) o[c] += (BR[c] * dr + mie * dm + BO[c] * dz) * dx; }
   const up = smooth((elDeg + 0.27) / 0.54); return o.map(v => Math.exp(-v) * up); }
 // one sky function, shared by the dome, the reflections and the haze
-const SKYU = { tV: U(vRT.texture), uSunD: U(V3(0, 1, 0)), uMoonD: U(V3(0, -1, 0)), uSunE: U(V3(1, 1, 1)), uMoonE: U(V3(0, 0, 0)), uAmb: U(V3(1, 1, 1)), uThr: U(0.5), uDense: U(1), uCl: U(new THREE.Vector2()), uBext: U(1e-4), uAir: U(0.0004), uF: U(Array.from({ length: 6 }, () => V3(0, -1e5, 0))), uFC: U(Array.from({ length: 6 }, () => V3(0, 0, 0))) };
-const SKYFN = `uniform sampler2D tV; uniform vec3 uSunD, uMoonD, uSunE, uMoonE, uAmb; uniform float uThr, uDense, uBext, uAir; uniform vec2 uCl; uniform vec3 uF[6]; uniform vec3 uFC[6];
+const SKYU = { tV: U(vRT.texture), uSunD: U(V3(0, 1, 0)), uMoonD: U(V3(0, -1, 0)), uSunE: U(V3(1, 1, 1)), uMoonE: U(V3(0, 0, 0)), uAmb: U(V3(1, 1, 1)), uThr: U(0.5), uDense: U(1), uCl: U(new THREE.Vector2()), uBext: U(1e-4), uAir: U(0.0004), uOv: U(1), uF: U(Array.from({ length: 6 }, () => V3(0, -1e5, 0))), uFC: U(Array.from({ length: 6 }, () => V3(0, 0, 0))) };
+const SKYFN = `uniform sampler2D tV; uniform vec3 uSunD, uMoonD, uSunE, uMoonE, uAmb; uniform float uThr, uDense, uBext, uAir, uOv; uniform vec2 uCl; uniform vec3 uF[6]; uniform vec3 uFC[6];
   float ch(vec2 p){ vec3 q = fract(vec3(p.xyx)*0.1031); q += dot(q, q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   float cn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*f*(f*(f*6.0-15.0)+10.0); return mix(mix(ch(i),ch(i+vec2(1,0)),f.x), mix(ch(i+vec2(0,1)),ch(i+vec2(1,1)),f.x), f.y); }
   float cfbm(vec2 p, int n){ float a=0.0, s=0.5; mat2 m = mat2(1.62,1.18,-1.18,1.62); for(int i=0;i<n;i++){ a+=s*cn(p); p=m*p+vec2(3.7,1.9); s*=0.5; } return a; }
   float cloudAt(vec2 km, int n){ vec2 p = (km - uCl)*0.42; float w = cfbm(p*0.6+7.0, 2); float c = cfbm(p + (w-0.5)*1.1, n); return max(0.0, c - uThr); }   // cloud water above the threshold, at a point on the cloud layer (km)
-  vec3 airR(vec3 d){ float el=asin(clamp(d.y,0.0,1.0)); return texture2D(tV, vec2(atan(d.x,d.z)/6.2831853+0.5, sqrt(el/1.5707963))).rgb; }
+  vec3 airR(vec3 d){ float el=asin(clamp(d.y,0.0,1.0)); vec3 a = texture2D(tV, vec2(atan(d.x,d.z)/6.2831853+0.5, sqrt(el/1.5707963))).rgb; if (uOv > 0.99) return a; vec3 m = textureLod(tV, vec2(0.5,0.75), 0.0).rgb*0.5+a*0.5; return mix(vec3(dot(m,vec3(0.3,0.5,0.2)))*vec3(0.95,1.0,1.06), a, uOv)*uOv; }   // under solid cloud the air below is unlit by the sun: grey, not glowing
   float layerT(float s){ return sqrt(6361.4*6361.4*s*s + 2.0*6361.4*1.4 ) - 6361.4*s; }   // km to a 1.4 km layer, on a round Earth
   vec3 skyR(vec3 d, int oct){ d.y = max(d.y, 0.0004); d = normalize(d); vec3 L = airR(d) + uAir*vec3(0.55,0.75,1.0); float t = layerT(d.y); vec2 km = d.xz*t; float c = cloudAt(km, oct), od = c*uDense;
     if (od > 0.001) { float a = 1.0-exp(-od*2.2); vec3 sL = uSunD.y > -0.02 ? uSunD : uMoonD; vec2 st = normalize(sL.xz+1e-5)*min(1.6, 0.5/max(sL.y,0.12)); float o1 = (cloudAt(km+st*0.35, 4)+cloudAt(km+st, 3))*uDense*0.8; float mu = dot(d,uSunD), mm = dot(d,uMoonD);
@@ -289,7 +289,8 @@ const starMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
 const stars = new THREE.Points(starGeo, starMat); stars.frustumCulled = false; scene.add(stars);
 const moonMat = new THREE.ShaderMaterial({ uniforms: { ...SKYU, uSunDir: { value: V3(0, -1, 0) }, uA: { value: 1 }, uB: { value: 1 } }, transparent: true, depthWrite: false,
   vertexShader: `varying vec3 vN, vQ; void main(){ vN = normalize(mat3(modelMatrix)*normal); vQ = (modelMatrix*vec4(position,1.0)).xyz - cameraPosition; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-  fragmentShader: `varying vec3 vN, vQ; ${SKYFN} uniform vec3 uSunDir; uniform float uA, uB; void main(){ float l = smoothstep(-0.05, 0.25, dot(vN, normalize(uSunDir))); gl_FragColor = vec4(vec3(1.0,0.97,0.90)*uB*(0.004 + l), exp(-cloudAt(normalize(vQ).xz*layerT(max(0.0,normalize(vQ).y)), 6)*uDense*5.0)*smoothstep(-0.003,0.003,normalize(vQ).y)); }` });
+  fragmentShader: `varying vec3 vN, vQ; ${SKYFN} uniform vec3 uSunDir; uniform float uA, uB; void main(){ float l = smoothstep(-0.05, 0.25, dot(vN, normalize(uSunDir))); gl_FragColor = vec4(vec3(1.0,0.97,0.90)*uB*l, exp(-cloudAt(normalize(vQ).xz*layerT(max(0.0,normalize(vQ).y)), 6)*uDense*5.0)*smoothstep(-0.003,0.003,normalize(vQ).y)); }` });
+moonMat.blending = THREE.AdditiveBlending;   // moonlight adds to the sky in front of it, so its dark side is sky-coloured by day
 const moon = new THREE.Mesh(new THREE.SphereGeometry(37, 32, 16), moonMat); scene.add(moon);
 
 /* ================= v7: the surface =================
@@ -443,7 +444,7 @@ function render(t) {
   const PX = PXG, mk = mie.toExponential(2); if (mk !== mieKey) { mieKey = mk; uMie.value = mie; run(transM, tRT); run(msM, mRT); }
   viewM.uniforms.uSun.value.copy(S.dir); viewM.uniforms.uMoon.value.copy(M.dir); viewM.uniforms.uEm.value = moonR; viewM.uniforms.uPx.value = PX; run(viewM, vRT);
   SKYU.uSunD.value.copy(S.dir); SKYU.uMoonD.value.copy(M.dir); SKYU.uSunE.value.set(Ts[0], Ts[1], Ts[2]).multiplyScalar(E0 * PX); SKYU.uMoonE.value.set(Tm[0], Tm[1], Tm[2]).multiplyScalar(E0 * PX * moonR); SKYU.uAir.value = 5e-8 * PX;
-  SKYU.uThr.value = 0.495 - 0.118 * fN(cloudK + wet * 0.1); SKYU.uDense.value = 6 + 5 * cloudK + 5 * wet; SKYU.uBext.value = 3.912 / Math.max(SM.vis, 1500);
+  SKYU.uThr.value = 0.495 - 0.118 * fN(cloudK + wet * 0.1); SKYU.uOv.value = 1 - 0.7 * Math.pow(clamp(cloudK, 0, 1), 8); SKYU.uDense.value = 6 + 5 * cloudK + 5 * wet; SKYU.uBext.value = 3.912 / Math.max(SM.vis, 1500);
   { const a = Math.max(0.03, Math.sin(rad(Math.max(S.el, 0)))), sk = [0.055, 0.075, 0.11], tw = luxAt(S.el) / 1e5 * E0; SKYU.uAmb.value.set(0, 0, 0); for (let i = 0; i < 3; i++) SKYU.uAmb.value.setComponent(i, PX * (tw * (S.el > 0 ? sk[i] / 0.08 * 0.075 + 0.10 * a * (1 - cloudK * 0.4) : 0.16) + 0.06 * E0 * moonR * Math.max(0, M.dir.y) + 5e-8)); }
   const wv = windVel(); if (!DRIFT.cloud) { DRIFT.cloud = new THREE.Vector2(wv.x, wv.z).multiplyScalar(t * 1.6e-3); DRIFT.gust = new THREE.Vector2(wv.x, wv.z).multiplyScalar(t); } else { DRIFT.cloud.x += wv.x * dt * 1.6e-3; DRIFT.cloud.y += wv.z * dt * 1.6e-3; DRIFT.gust.x += wv.x * dt; DRIFT.gust.y += wv.z * dt; }
   SKYU.uCl.value.copy(DRIFT.cloud); SEAU.uWind.value.copy(DRIFT.gust); SEAU.uTm.value = 1; SEAU.uC2.value.set(wv.x, wv.z); SEAU.uU.value = P.U; SEAU.uGA.value = clamp((SM.gust - SM.wind) / Math.max(1, SM.wind) * 0.55, 0.12, 0.6); SEAU.uSub.value = SEA.tab.sub; SEAU.uRain.value = clamp(SM.precip / 3, 0, 1);
