@@ -41,5 +41,5 @@ Each iteration lives in its own folder and is never overwritten. The root URL se
   - **Params:** `?spray=0..2` `?break=0..2` (0 turns each off, for comparing with v7).
 
 Params: `?info=0` `?audio=0` `?seed=N` `?rate=N` (clock speed) `?hour=H` (Inverin start hour, today) `?utc=ISO` `?data={json}` (override readings) `?sea=0..1` (ignore data, fix sea state) `?cover=0..1` `?flares=N` (per hour at night) `?face=sun|moon` `?yaw=RAD` `?q=0..2` `?capture=1` · v3: `?fov=DEG` `?height=M` `?pitch=RAD`
-Info card (v7, v8): tap it to close, tap the same corner to bring it back. On phones it shows live readings only, the lens widens in portrait, and the grid is lighter (`?q=2` for full quality).
+Info card (v7, v8): tap it to close, tap the same corner to bring it back. On phones the lens widens in portrait, and the grid is lighter (`?q=2` for full quality).
 Keys: `i` info · `f` fire a flare now
