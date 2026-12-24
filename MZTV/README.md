@@ -196,7 +196,7 @@ Live:
 `https://matchzimmerman.github.io/MZTV/sources/bit-field-022-water-studies/`
 
 ### BIT FIELD 023 — BOG STUDIES · INVERIN
-Standing in the bog above Inverin, a sister piece to WATER STUDIES: wind moving through purple moor grass, heather, a rhododendron and bog pools. Gusts are one field carried across the bog at the live Inverin wind speed. Every blade, leaf, pool and sound reads that same field, so a gust is heard as it passes you. Live wind, gusts, cloud (with moving cloud shadows), rain, humidity (mist in the hollows) and visibility from Open-Meteo, the real sun and moon, and the date's colour. The grass keeps the lay of the last hours of wind as memory, and the stems sing in D Phrygian as the wind rises.
+Standing in the bog above Inverin, a sister piece to WATER STUDIES: wind moving through purple moor grass, heather, a rhododendron and bog pools. Gusts are one field carried across the bog at the live Inverin wind speed. Every blade, leaf, pool and sound reads that same field, so a gust is heard as it passes you. Live wind, gusts, cloud (with moving cloud shadows), rain, humidity (mist in the hollows) and visibility from Open-Meteo, the real sun and moon, and the date's colour. The grass keeps the lay of the last hours of wind as memory, and the stems sing in D Phrygian as the wind rises. MZ.CAM directs it (v4), choosing shots from the wind, light and water, with no camera ever visible.
 
 Path:
 `sources/bit-field-023-bog-studies/index.html`
