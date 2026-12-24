@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MZTV · BIT FIELD 022 · WATER STUDIES · v7 · GALWAY BAY</title>
 <!--
   MZTV · BIT FIELD 022 · WATER STUDIES · v7
@@ -11,15 +11,16 @@
   atmosphere, and one light scale for sun, moon and flares. Everything on screen is computed; no photo textures.
   Params: ?info=0 ?audio=0 ?seed=N ?rate=N ?hour=H ?utc=ISO ?data=JSON ?cover=0..1 ?sea=0..1 ?depth=M ?capture=1 ?q=0..2 ?flares=N ?flarex=N (flare power)
           ?fov ?height ?pitch ?yaw ?face=sun|moon ?sway=0..1 ?ev=N (exposure)
-  Keys: i info · f fire a flare
+  Tap the info card to close it, tap that corner to reopen. Keys: i info · f fire a flare
 -->
 <style>
 @font-face { font-family: 'JBM'; src: url('JetBrainsMono-Regular.woff2') format('woff2'); font-weight: 400; }
 @font-face { font-family: 'JBM'; src: url('JetBrainsMono-Medium.woff2') format('woff2'); font-weight: 500; }
 html, body { margin: 0; height: 100%; background: #05070d; overflow: hidden; }
-#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100dvh; display: block; }
 #info { position: fixed; left: 2.2vw; bottom: 2.4vh; font: 400 clamp(10px, 0.72vw, 15px)/1.5 'JBM', monospace; color: var(--ink, #e9e4d6);
-  background: rgba(6, 9, 16, 0.55); padding: 0.8em 1em; letter-spacing: 0.02em; white-space: pre; }
+  background: rgba(6, 9, 16, 0.55); padding: 0.8em 1em; letter-spacing: 0.02em; white-space: pre; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+@media (max-width: 700px), (max-height: 500px) { #info { left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); overflow: auto; box-sizing: border-box; white-space: pre-line; font-size: 10.5px; line-height: 1.42; padding: 9px 11px; } #info .map { display: none; } }
 #info b { font-weight: 500; color: var(--hi, #fff); }
 #go[hidden] { display: none !important; }
 #go { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font: 500 20px 'JBM', monospace; color: #e9e4d6; background: rgba(5, 7, 13, 0.35); cursor: pointer; letter-spacing: 0.1em; }
@@ -38,7 +39,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const Q = new URLSearchParams(location.search), num = (k, d) => Q.has(k) ? +Q.get(k) : d;
-const CAPTURE = Q.get('capture') === '1', QUAL = num('q', 2), RATE = num('rate', 1), MUTE = Q.get('audio') === '0';
+const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;   // phones draw a lighter grid with fewer samples; the waves are the same
+const CAPTURE = Q.get('capture') === '1', QUAL = num('q', PHONE ? 1 : 2), RATE = num('rate', 1), MUTE = Q.get('audio') === '0';
 const SEED = num('seed', 20260929), FLARES_PER_HOUR = num('flares', 20);   // v6: flares at any hour, one every ~1.5-5 min (mean 3600/N s)
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, k) => a + (b - a) * k, smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const fract = x => x - Math.floor(x), TAU = Math.PI * 2, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -110,7 +112,8 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDra
 renderer.setPixelRatio(CAPTURE ? 1 : Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight, false);
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(num('fov', 54), innerWidth / innerHeight, 0.3, 40000);
+const lensFor = a => Q.has('fov') ? num('fov', 54) : a >= 1.2 ? 54 : lerp(74, 54, smooth((a - 0.45) / 0.75));   // a tall screen gets a wider lens, so the bay still opens out
+const camera = new THREE.PerspectiveCamera(lensFor(innerWidth / innerHeight), innerWidth / innerHeight, 0.3, 40000);
 
 /* ================= v7: the sea as a measured wave spectrum =================
    Swell and wind sea are two JONSWAP spectra with the Kitaigorodskii shallow-water factor (TMA), scaled so the sea has
@@ -189,7 +192,8 @@ const FSV = 'in vec3 position; out vec2 vUv; void main(){ vUv = position.xy*0.5+
 const pass = (uniforms, frag) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader: 'precision highp float;' + FSV, fragmentShader: 'precision highp float; precision highp int; precision highp sampler2D; in vec2 vUv;\n' + frag, depthTest: false, depthWrite: false });
 function run(mat, rt) { fsTri.material = mat; renderer.setRenderTarget(rt); renderer.render(fsScene, fsCam); }
 const U = v => ({ value: v });
-const fftRT = () => new THREE.WebGLRenderTarget(FN, FN, { count: 2, type: THREE.FloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
+const FLT = renderer.extensions.has('EXT_color_buffer_float') ? THREE.FloatType : THREE.HalfFloatType;   // some phones can only draw to half-float
+const fftRT = () => new THREE.WebGLRenderTarget(FN, FN, { count: 2, type: FLT, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
 const ping = [fftRT(), fftRT()], ANISO = Math.min(QUAL > 1 ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
 for (const c of CASC) { c.rt = new THREE.WebGLRenderTarget(FN, FN, { count: 3, type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: true, depthBuffer: false }); c.rt.textures.forEach((x, i) => { x.anisotropy = i ? ANISO : 1; }); }
 const evolveM = pass({ tH: U(null), tW: U(null), uT: U(0) }, `layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; uniform sampler2D tH, tW; uniform float uT;
@@ -395,7 +399,7 @@ const dustTex = (() => { const S = 1024, c = document.createElement('canvas'); c
 
 /* ================= picture: real scene -> thin depth of field -> bloom -> glass -> film ================= */
 const dsz = () => renderer.getDrawingBufferSize(new THREE.Vector2()), S0 = dsz();
-const sceneRT = new THREE.WebGLRenderTarget(S0.x, S0.y, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, samples: QUAL > 0 ? 4 : 0, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+const sceneRT = new THREE.WebGLRenderTarget(S0.x, S0.y, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, samples: QUAL > 0 && !PHONE ? 4 : 0, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
 sceneRT.depthTexture = new THREE.DepthTexture(S0.x, S0.y, THREE.UnsignedIntType);
 const composer = new EffectComposer(renderer); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
 const dof = new ShaderPass({ uniforms: { tS: U(null), tD: U(null), uFocus: U(60), uK: U(0.012), uAsp: U(1.78), uNF: U(new THREE.Vector2(0.3, 40000)) }, vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
@@ -549,18 +553,23 @@ ${SITE.name} ${hhmm(S.hour)} · ${phase} · sun ${S.sun.el.toFixed(0)}° · moon
 sea ${S.Hs.toFixed(1)} m: swell ${SEA.tab.p.Hs.toFixed(1)} m ${SEA.tab.p.Tp.toFixed(0)} s from ${compass(SEA.tab.p.ds)} · wind sea ${SEA.tab.p.Hw.toFixed(1)} m ${SEA.tab.Tw.toFixed(1)} s
 wind ${SEA.tab.p.U.toFixed(1)} m/s from ${compass(SM.windDir)} · gusts ${SM.gust.toFixed(0)} · cloud ${SM.cloud.toFixed(0)}% · visibility ${(SM.vis / 1000).toFixed(0)} km${SM.precip > 0.05 ? ' · rain ' + SM.precip.toFixed(1) + ' mm' : ''}
 boat ${S.heave >= 0 ? '+' : ''}${S.heave.toFixed(2)} m · moon ${(S.ill * 100).toFixed(0)}% lit · flares ${S.flares.length ? S.flares.join(', ') : '—'}
-<b>what controls what</b>
+<span class="map"><b>what controls what</b>
 swell + wind sea → the wave spectrum: every wave's size, length, speed, heading
 wind → ripple roughness, width of the glitter, whitecaps, gust patches, wind hiss
 real sun + moon → sky colour, glitter path, drone colour
 visibility → haze · cloud → cover, shadows on the water
 the wave under the boat → camera, and the rise and fall of the wash
 each flare → its light on water and cloud, a thump + hiss
-<span style="opacity:.7">data: ${DATA.src} · marine model cell ${cell} · updated ${upd}</span>`; }
+</span><span style="opacity:.7">data: ${DATA.src} · marine model cell ${cell} · updated ${upd}</span>`; }
+let wake = null; const keepAwake = async () => { try { if (PHONE && navigator.wakeLock && (!wake || wake.released)) wake = await navigator.wakeLock.request('screen'); } catch (e) { } };   // a phone shouldn't go dark while you watch
+addEventListener('pointerup', keepAwake); document.addEventListener('visibilitychange', () => { if (!document.hidden && wake) keepAwake(); if (!document.hidden && AU.ctx && AU.ctx.state !== 'running') AU.ctx.resume(); });
+// tap the card to close it; tap the same corner to bring it back
+let cardBox = null; addEventListener('pointerdown', e => { const go = document.getElementById('go'); if (go && !go.hidden) return; if (INFO) cardBox = infoEl.getBoundingClientRect(); const b = cardBox || { right: innerWidth * 0.3, top: innerHeight * 0.7 };
+  if (e.clientX <= b.right && e.clientY >= b.top) { INFO = !INFO; renderInfo(); } });
 addEventListener('keydown', e => { if (e.key === 'i') { INFO = !INFO; renderInfo(); } if (e.key === 'f') fireNow(); });
 
 /* ================= boot ================= */
-function onResize() { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); const d = dsz(); sceneRT.setSize(d.x, d.y); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+function onResize() { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); const d = dsz(); sceneRT.setSize(d.x, d.y); camera.aspect = innerWidth / innerHeight; camera.fov = lensFor(camera.aspect); camera.updateProjectionMatrix(); }
 addEventListener('resize', () => { if (!CAPTURE) onResize(); });
 if (!CAPTURE && !Q.has('data')) { await Promise.race([refreshData(), new Promise(r => setTimeout(r, 6000))]); setInterval(refreshData, 15 * 60 * 1000); }
 render(0); renderInfo();
