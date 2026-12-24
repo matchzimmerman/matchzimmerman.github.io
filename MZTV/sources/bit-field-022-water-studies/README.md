@@ -18,7 +18,7 @@ The marine values are a model's nearest-cell estimate for the bay, not a buoy re
 - **Stream (latest):** https://www.matchzimmerman.com/MZTV/sources/bit-field-022-water-studies/
 
 ## Versions
-Each iteration lives in its own folder and is never overwritten. The root URL always serves the latest version.
+Each iteration lives in its own folder and is never overwritten. The root URL serves v7. v8 is a parallel branch, not a replacement.
 - **v1** · open water, no data: the sun and moon on the Baltimore clock, sea state drifting on its own, night flares. https://www.matchzimmerman.com/MZTV/sources/bit-field-022-water-studies/v1/
 - **v2** · Galway Bay off Inverin: the real sun and moon over Inverin, with the bay's swell, wind, cloud and sea temperature from Open-Meteo. https://www.matchzimmerman.com/MZTV/sources/bit-field-022-water-studies/v2/
 - **v3** · wider and higher: same Galway Bay data, with a 54° lens (was 34°), the camera 5–7.5 m above the water (was 1.6–3.8 m) and tilted slightly up so the horizon sits below centre. There is more sky and more of its reflection on the water. Short waves fade with distance so the wide view doesn't alias into a dashed grid. https://www.matchzimmerman.com/MZTV/sources/bit-field-022-water-studies/v3/
@@ -32,6 +32,13 @@ Each iteration lives in its own folder and is never overwritten. The root URL al
   - **Boat:** the camera rides a 10 m hull that answers the drawn waves through heave, pitch and roll. The wash in the sound follows the same motion.
   - **Assumed or approximate:** 30 m water depth, typical coastal water colour, open water with no land or refraction near shore, linear waves with no plunging breakers or spray, clouds as a single lit layer, foam texture, and the exposure.
   - **New params:** `?depth=M` `?sway=0..1` `?ev=N` (exposure) `?flarex=N` (flare power). `?q=1` or `?q=0` for slower machines; below about 22 fps it lowers its own resolution.
+- **v8 · BREAKING** · a fork of v7 with the same sea, where crests break. https://www.matchzimmerman.com/MZTV/sources/bit-field-022-water-studies/v8/
+  - **Rollers:** where the surface folds, the crest runs ahead of its wave and carries a tumbling roller of white water with real height.
+  - **Spray:** up to about 37,000 particles, each a small cloud of droplets, leave breaking crests at close to the wave's own speed. Each is then carried by the wind (slower near the surface) and falls at its own terminal velocity. Tearing builds from about 7 m/s of wind to 17. Spray scatters light forward, so it glows against the sun, and flares light it.
+  - **Foam rows:** above about 9 m/s old foam lines up along the wind.
+  - **Sound:** a continuous dark roar swells with crests breaking within about 26 m of the boat. No hits.
+  - **Approximate:** the roller's shape, the threads and the ejection speeds are tuned by eye; crests spill and tumble but do not curl over into a barrel.
+  - **Params:** `?spray=0..2` `?break=0..2` (0 turns each off, for comparing with v7).
 
 Params: `?info=0` `?audio=0` `?seed=N` `?rate=N` (clock speed) `?hour=H` (Inverin start hour, today) `?utc=ISO` `?data={json}` (override readings) `?sea=0..1` (ignore data, fix sea state) `?cover=0..1` `?flares=N` (per hour at night) `?face=sun|moon` `?yaw=RAD` `?q=0..2` `?capture=1` · v3: `?fov=DEG` `?height=M` `?pitch=RAD`
 Keys: `i` info · `f` fire a flare now
