@@ -113,7 +113,7 @@ const GAP = { x: CC.x + MV[0] / MV[1] * HC, z: CC.z + MV[2] / MV[1] * HC, r: 7.2
 const segDist = (px, pz, ax, az, bx, bz) => { const vx = bx - ax, vz = bz - az, t = clamp(((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz), 0, 1); return Math.hypot(px - ax - vx * t, pz - az - vz * t); };
 const clearDJ = (x, z) => segDist(x, z, CC.x, CC.z, lerp(CC.x, GAP.x, 0.55), lerp(CC.z, GAP.z, 0.55)) - 8.4;
 const woodAt = (x, z) => 1 - smoothstep(46, 96, Math.hypot(x - CC.x, z - CC.z));
-const PB = { x0: -170, z0: -48, sx: 340, sz: 292 };   // the place map: metres to water, metres to a path
+const PB = { x0: -170, z0: -48, sx: 452, sz: 292 };   // the place map: metres to water, metres to a path
 const STREAM_C = [[-36, 196], [-30, 168], [-41, 138], [-36, 112], [-52, 84], [-50, 58], [-68, 34], [-72, 10], [-76, -2], [-79, -14], [-80, -27.5]];   // SRUTHÁN, from the wood down over the cliff
 const FALLS = [[18, 0.5], [50, 0.4], [72, 0.6], [88, 0.75], [118, 0.4], [139, 0.65], [163, 0.95], [188, 0.7], [209, 1.15]];   // arc length, drop
 const crom = (a, b, c, d, t) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
@@ -126,7 +126,7 @@ const STREAM = (() => { const C = STREAM_C, out = [];
   const E = (s) => { let e = E0 - 0.006 * s; for (const [a, d] of FALLS) e -= d * smoothstep(a - 0.12, a + 0.12, s); return e; };
   const Wd = (s) => { let w = 0.95 + 0.26 * Math.sin(s * 0.11 + 2) + 0.24 * Math.sin(s * 0.31); for (const [a, d] of FALLS) w += (0.35 + d * 0.55) * Math.exp(-Math.pow((s - a - 1.7) / 1.5, 2)) - 0.16 * Math.exp(-Math.pow((s - a) / 0.7, 2)); return Math.max(0.55, w); };
   const Dp = (s) => { let d = 0.2; for (const [a, k] of FALLS) d += (0.16 + k * 0.22) * Math.exp(-Math.pow((s - a - 1.6) / 1.3, 2)); return d; };
-  pts.forEach(p => { p.w = Wd(p.s); p.e = Math.min(E(p.s), E(p.s + 0.75)); p.d = Dp(p.s); });   // the bed drops a little before the water does
+  pts.forEach(p => { p.w = Wd(p.s); p.e = Math.min(E(p.s), E(p.s + 0.75)); p.d = Dp(p.s); let m = 0; for (let k = -8; k <= 8; k++) m += E(p.s + k * 0.55); p.es = m / 17; });   // the bed drops a little before the water does
   const at = (s) => { s = clamp(s, 0, L); let a = 0, b = pts.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (pts[m].s <= s) a = m; else b = m; } const A = pts[a], B = pts[b], t = (s - A.s) / Math.max(1e-6, B.s - A.s), l = Math.hypot(B.x - A.x, B.z - A.z) || 1; return { x: lerp(A.x, B.x, t), z: lerp(A.z, B.z, t), tx: (B.x - A.x) / l, tz: (B.z - A.z) / l, w: Wd(s), e: E(s), d: Dp(s), s }; };
   return { pts, L, E, Wd, Dp, at };
 })();
@@ -138,8 +138,8 @@ function terrainH(x, z) {
   { const q = Math.exp(-Math.pow((x - 100) / 44, 2)), W = Math.max(0, (q - 0.06) / 0.94); if (W > 0) { const d = z - coastZ(x), top = landTop(x, z); const b = d < 0 ? Math.max(-6, 0.25 + d * 0.42) : d < 16 ? 0.25 + d * 0.085 : 1.61 + (top - 1.61) * smoothstep(16, 88, d); y = lerp(y, b + 0.25 * (vnoise(x * 0.4, z * 0.4) - 0.5), W); } }
   const dc2 = (x - CC.x) ** 2 + (z - CC.z) ** 2;
   if (dc2 < 2500) y = lerp(y, CC_Y, Math.exp(-dc2 / 260)) + 0.32 * Math.exp(-dc2 / 7);
-  if (x > SB.x0 && x < SB.x1 && z > SB.z0 && z < SB.z1) { const n = streamNear(x, z), p = n.p, cutD = Math.max(0, y - p.e); const k = 1 - smoothstep(p.w * 0.8, p.w + 3.4 + cutD * 1.15, n.d);
-    if (k > 0) { const bed = Math.min(y + 0.9, p.e - 0.05 - p.d * (1 - smoothstep(p.w * 0.25, p.w, n.d)) + 0.14 * smoothstep(p.w * 0.95, p.w + 0.6, n.d)); y = lerp(y, bed, k); } }
+  if (x > SB.x0 && x < SB.x1 && z > SB.z0 && z < SB.z1) { const n = streamNear(x, z), p = n.p, ee = lerp(p.e, p.es, smoothstep(p.w * 0.9, p.w + 0.9, n.d)), cutD = Math.max(0, y - ee); const k = 1 - smoothstep(p.w * 0.8, p.w + 3.4 + cutD * 1.15, n.d);
+    if (k > 0) { const bed = Math.min(y + 0.9, ee - 0.05 - p.d * (1 - smoothstep(p.w * 0.25, p.w, n.d)) + 0.14 * smoothstep(p.w * 0.95, p.w + 0.6, n.d)); y = lerp(y, bed, k); } }
   return y;
 }
 
@@ -402,27 +402,28 @@ void main(){
   if(uMode>0.5&&uMode<1.5){ rock(T,sh,acc); cls=0.75; }
   else if(land){   // one ground for the whole territory: it changes its mind gradually about whose it is
     float sd=pl.r*12., pd=pl.g*6.; bool grass=N.y>0.74&&vW.y>2.6;
-    float drift=0.52*vn(p*0.13+3.)+0.3*vn(p*0.62)+0.18*hash(floor(p*4.2)); bool wood=ww>drift*0.92+0.03;
-    float bankN=sd+(vn(p*0.8)-0.5)*1.7+(hash(floor(p*6.))-0.5)*0.7; float wl=pl.b; cls=0.5;
+    float drift=0.52*vn(p*0.13+3.)+0.3*vn(p*0.62)+0.2*vn(p*vec2(3.,11.)); bool wood=ww>drift*0.92+0.03;
+    float bankN=sd+(vn(p*0.8)-0.5)*1.7+(vn(p*vec2(9.,15.))-0.5)*1.2; float wl=pl.b; cls=0.5;
     if(!grass&&sd>3.2){ dom=0.; id=4.; rock(T,sh,acc); if(vW.y<1.6) sh*=0.7; cls=0.75; }
     else if(pd<0.72+0.34*vn(p*0.9)&&sd>1.1){   // a trodden way: pale on the headland, russet once the leaves close over it
-      id=12.; dom=wood?1.:0.; T=vec3(1.,0.,0.35); useG=1.; vec2 g=vec2(placeAt(p+vec2(0.6,0.)).g-placeAt(p-vec2(0.6,0.)).g,placeAt(p+vec2(0.,0.6)).g-placeAt(p-vec2(0.,0.6)).g); g=length(g)>1e-4?normalize(g):vec2(1.,0.);
-      gS=dot(p,vec2(-g.y,g.x)); gS=mix(gS,dot(p,vec2(0.35,0.94)),0.5)+0.2*(vn(p*1.7)-0.5); gT=dot(p,vec2(0.94,-0.35)); sh+=0.07*(vn(p*5.)-0.5)-0.05*(1.-ww); }
+      id=12.; dom=wood?1.:0.; T=vec3(1.,0.,0.35); useG=1.;
+      gS=dot(p,vec2(0.35,0.94))+0.35*(vn(p*0.9)-0.5); gT=dot(p,vec2(0.94,-0.35)); sh+=0.07*(vn(p*5.)-0.5)-(wood?0.24:0.05); if(wood) sh=min(sh,0.62); }
     else if(bankN<2.7){ dom=2.;
-      if(sd<0.9||N.y<0.5){ id=11.; T=normalize(vec3(0.,1.,0.)+0.4*vec3(vn(p*3.)-0.5,0.,0.)); sh+=0.1*(vn(p*11.+vW.y*7.)-0.5)-0.1; if(sd<0.6){ id=4.; sh-=0.06; } acc=step(0.985,vn(p*9.+vW.y*11.)); }
+      if(sd<0.42+0.4*(vn(p*2.3)-0.3)||N.y<0.5){ id=11.; T=normalize(vec3(0.,1.,0.)+0.4*vec3(vn(p*3.)-0.5,0.,0.)); sh+=0.1*(vn(p*11.+vW.y*7.)-0.5)-0.1; if(sd<0.16){ id=4.; sh-=0.04; } acc=step(0.985,vn(p*9.+vW.y*11.)); }
       else { id=14.; float a=vn(p*0.8)*2.; T=normalize(vec3(cos(a),0.,sin(a))); sh+=0.13*(vn(p*7.)-0.5)+0.03; if(vn(p*1.6+9.)>0.55){ id=5.; float b=vn(p*8.)*6.283; T=normalize(vec3(cos(b),0.35,sin(b))); sh+=0.16*(vn(p*30.)-0.5)+0.04; } } }
-    else if(wood){ dom=1.; float ce=clearD(p); useG=1.;
+    else if(wood){ dom=1.; float ce=clearD(p)+(vn(p*1.3)-0.5)*1.6+(vn(p*vec2(5.,16.))-0.5)*2.; useG=1.;
       if(ce<0.&&N.y>0.5){ id=14.; gS=dot(p,vec2(0.52,0.85))+0.5*(vn(p*0.45)-0.5); gT=dot(p,vec2(0.85,-0.52)); sh+=0.07*(vn(p*3.)-0.5)+0.05; acc=step(0.988,hash(floor(p*24.)))*step(0.8,lit); }
       else { id=11.; gS=p.y+0.9*(vn(p*0.35)-0.5)+0.25*(vn(p*1.3)-0.5); gT=p.x; sh+=0.13*(vn(p*5.)-0.5)+0.07*(hash(floor(p*2.6)+7.)-0.35);
         if(N.y<0.8){ gS=vW.y*2.2+0.3*(vn(p*2.)-0.5); sh-=0.04; } } }
-    else { dom=0.; id=5.; T=normalize(vec3(0.6,0.,1.)+vec3(0.5*(vn(p*0.012)-0.5),0.,0.)); sh+=0.1*(vn(p*0.09)-0.5)+0.09*(vn(p*0.55)-0.5)*(1.-smoothstep(60.,200.,dist)); extra=(vn(p*0.21-uWindL.xz*0.)-0.5)*0.9; }
+    else { dom=0.; id=5.; T=normalize(vec3(0.6,0.,1.)+vec3(0.5*(vn(p*0.012)-0.5),0.,0.)); sh+=0.1*(vn(p*0.09)-0.5)+0.09*(vn(p*0.55)-0.5)*(1.-smoothstep(60.,200.,dist)); useG=1.; gS=dot(p,vec2(0.857,-0.514))+vW.y*0.45+2.6*(vn(p*0.05)-0.5)+0.6*(vn(p*0.23)-0.5); gT=dot(p,vec2(0.514,0.857)); }
   }
   else if(blade){   // the same question, asked of each blade
-    float k=vP.x; float drift=0.52*vn(p*0.13+3.)+0.3*vn(p*0.62)+0.18*hash(floor(p*4.2)); bool wood=ww>drift*0.92+0.03;
+    float k=vP.x; float drift=0.52*vn(p*0.13+3.)+0.3*vn(p*0.62)+0.2*vn(p*vec2(3.,11.)); bool wood=ww>drift*0.92+0.03;
     dom=k>1.5?2.:(wood?1.:0.); id=dom<0.5?5.:14.; cls=0.5; sh+=0.16*(vC-0.55)+0.16*(vP.y-0.5)+(k>0.5&&k<1.5?0.06:0.); useG=1.; gS=vP.y*3.; gT=0.; }
   else if(uMode>2.5&&uMode<3.5){ T=length(vT)>0.01?normalize(vT):vec3(0.,1.,0.); sh+=0.09*(vn(vec2(dot(vO,T)*2.2,dot(vO,cross(T,N))*26.))-0.5);
+    if(dom>0.5&&dom<1.5&&id>8.5&&id<9.5) sh=min(sh*0.74,0.68);   // the red timber keeps its red
     if(dom>0.5&&dom<1.5&&id>7.5&&id<8.5){   // licorice: deep twisted grooves, and a gloss where the sun reaches it
-      float spec=pow(max(dot(reflect(-K,N),Vd),0.),9.)*lit; float band=smoothstep(0.4,0.8,lineS(vP.y,vP.x,dist,0.)); sh=0.1+0.62*(sh-0.18)+0.6*spec*band; } }
+      float spec=pow(max(dot(reflect(-K,N),Vd),0.),9.)*lit; float band=smoothstep(0.4,0.8,lineS(vP.y,vP.x,dist,0.)); sh=0.05+0.36*(sh-0.18)+0.5*spec*band; } }
   else if(uMode>3.5&&uMode<4.5){ T=length(vT)>0.01?normalize(vT):vec3(0.,1.,0.); }   // a leaf
   else if(uMode>4.5&&uMode<5.5){ float a=vn(p*14.+vW.y*9.)*6.283; T=normalize(vec3(cos(a),0.3,sin(a))); sh+=0.2*(vn(p*40.+vW.y*30.)-0.5)+0.1*N.y-0.04; }   // moss
   else if(uMode>5.5&&uMode<6.5){   // crowns: big round scoops of leaves, clumped, dark underneath, rimmed
@@ -549,9 +550,10 @@ void main(){
     float cov=smoothstep(thr,thr+0.12,cl)*smoothstep(0.01,0.09,el);
     if(cov>0.5){ id=13.; sh=mix(mix(0.32,0.86,uDay)-0.45*(cl-thr)+0.28*sg,0.86-0.5*(cl-thr)+0.15*sg,uAirW); tilt=0.15*(cl-0.6); }
   }
-  float azi=atan(d.z,d.x); float sy=asin(clamp(el,-1.,1.))/max(uPxK,1e-5);
-  float wob=(vn(vec2(azi*40.,sy*0.02))-0.5)*uWobPx*0.6+tilt*90.;
+  vec2 rd=normalize(d.xz+1e-4); float sy=asin(clamp(el,-1.,1.))/max(uPxK,1e-5);
+  float wob=(vn(rd*27.+vec2(sy*0.02,0.))-0.5)*uWobPx*0.6+tilt*90.;
   float line=0.5+0.5*cos((sy+wob)*6.2831853/max(uPerPx*1.15,1.));
+  float ign=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715)))); line=mix(line,ign,smoothstep(0.25,0.85,uAirW+0.35*(vn(d.xz*9.)-0.5)));   // HEADLAND's carved sky comes apart into TWISTED TREE's grain
   aux(uAirW,0.,1.,0.); gl_FragColor=packL(sh,id,0.,line,0.);
 }`;
 const SKY_VERT = /* glsl */`varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; gl_Position.z=gl_Position.w*0.99999; }`;
@@ -903,8 +905,8 @@ const wayOf = (C) => { const out = []; for (let i = 0; i < C.length - 1; i++) { 
 const TRAIL2 = wayOf([[36, 98], [14, 112], [-8, 118], [-24, 132], [-33, 144], [-46, 147], [-54, 143]]);   // the keeper's route, over the bridge, to the clearing
 const WAYS = [TRAIL2, pathPts.map(p => [p.x, p.z]),
   wayOf([[52, 128], [70, 112], [86, 88], [94, 60], [100, 34], [100, 18]]),                                 // the house down to the cove
-  wayOf([[86, 88], [112, 98], [140, 112], [168, 120]]),                                                    // and along to Bernard's lane
-  wayOf([[-33, 144], [-30, 124], [-46, 100], [-42, 76], [-58, 52], [-62, 28], [-64, 6]])];                 // SRUTHÁN's bank, all the way down to the edge
+  wayOf([[86, 88], [112, 86], [148, 72], [180, 50], [204, 34], [212, 33.6]]),                              // and along to Bernard's road, which takes it from there
+  wayOf([[-29, 139], ...Array.from({ length: 13 }, (_, i) => { const p = STREAM.at(66 + i * 11.4), o = p.w + 4.4 + 0.6 * Math.sin(i * 1.7); return [p.x - p.tz * o, p.z + p.tx * o]; })])];   // SRUTHÁN's bank, all the way down to the edge
 const trail2D = (x, z) => { let b = 1e9; for (const W of WAYS) for (let i = 0; i < W.length; i += 2) { const d = (x - W[i][0]) ** 2 + (z - W[i][1]) ** 2; if (d < b) b = d; } return Math.sqrt(b); };
 const PMAP = (() => { const st = 0.42, nx = Math.round(PB.sx / st), nz = Math.round(PB.sz / st), A = new Uint8Array(nx * nz * 4).fill(255); const f = new Float32Array(nx * nz * 2).fill(99);
   const stamp = (x, z, R, ch, off) => { const i0 = Math.max(0, Math.floor((x - R - PB.x0) / st)), i1 = Math.min(nx - 1, Math.ceil((x + R - PB.x0) / st)), j0 = Math.max(0, Math.floor((z - R - PB.z0) / st)), j1 = Math.min(nz - 1, Math.ceil((z + R - PB.z0) / st));
@@ -940,15 +942,15 @@ const WOOD = { trees: [], bridge: null, tips: [] };
     const edge = smoothstep(46, 92, R), rad = wr(2.4, 4.9) * lerp(1, 0.62, edge); if (terrainH0(x, z) < 3 || z - coastZ(x) < 14) continue;
     if (clearDJ(x, z) < 1.6 + rad * 0.4 || segDist(x, z, CC.x, CC.z, GAP.x, GAP.z) < GAP.r + rad * 0.45) continue; if (PMAP.at(x, z, 0) < 2 + rad * 0.25 || trail2D(x, z) < 2.7 + rad * 0.3 || Math.hypot(x - HOUSE.x, z - HOUSE.z) < 26) continue;
     if (TR.some(t => Math.hypot(t.x - x, t.z - z) < (t.rad + rad) * 0.62 + 1.3 + edge * 3)) continue;
-    const lean = lerp(0.25, 0.1, edge); TR.push({ x, z, rad, h: (wr(4.8, 7.6) + rad * 0.35) * lerp(1, 0.6, edge), r: wr(0.16, 0.32), autumn: wr(0, 1) < 0.3, lean: V(wr(-lean, lean) + 0.35 * edge, 0, wr(-lean, lean) + 0.35 * edge), near: R < 36, edge }); }
+    const lean = lerp(0.25, 0.1, edge); TR.push({ x, z, rad, h: (wr(4.8, 7.6) + rad * 0.35) * lerp(1, 0.6, edge), r: wr(0.16, 0.32), autumn: wr(0, 1) < 0.3, lean: V(wr(-lean, lean) + 0.35 * edge, 0, wr(-lean, lean) + 0.35 * edge), near: R < 36 || PMAP.at(x, z, 0) < 9 || trail2D(x, z) < 9, edge }); }
   const trunks = [], crowns = { 2: [], 3: [] }, leafPts = [];
   for (const t of TR) { const by = terrainH(t.x, t.z) - 0.2, top = V(t.x + t.lean.x * t.h, by + t.h, t.z + t.lean.z * t.h); OBST.push([t.x, t.z, t.r * 1.3 + 0.35]);
     limb([V(t.x, by - 0.2, t.z), V(t.x + t.lean.x * t.h * 0.3, by + t.h * 0.35, t.z + t.lean.z * t.h * 0.3), top], t.r * 1.15, t.r * 0.55, 8, { radial: 9, into: trunks, flute: 0.12, lobes: 4, flare: 0.5, pc: 1 });
     for (let k = 0; k < 3; k++) { const a = k * 2.1 + t.x; limb([top.clone().add(V(0, -0.6, 0)), top.clone().add(V(Math.cos(a) * t.rad * 0.35, t.rad * 0.45, Math.sin(a) * t.rad * 0.35))], t.r * 0.5, t.r * 0.18, 4, { radial: 5, into: trunks, pc: 1 }); }
     const n = 1 + (t.rad > 3 ? 1 : 0) + (wrnd() < 0.4 ? 1 : 0);
-    for (let k = 0; k < n; k++) { const s = k === 0 ? t.rad : t.rad * wr(0.5, 0.72), off = k === 0 ? V(0, t.rad * 0.72, 0) : V(wr(-1, 1) * t.rad * 0.6, t.rad * wr(0.3, 1.1), wr(-1, 1) * t.rad * 0.6), c0 = top.clone().add(off); const g = blob(t.x * 0.37 + k * 5.1, t.near ? 7 : 4, true, 0.2);
+    for (let k = 0; k < n; k++) { const s = k === 0 ? t.rad : t.rad * wr(0.5, 0.72), off = k === 0 ? V(0, t.rad * 0.72, 0) : V(wr(-1, 1) * t.rad * 0.6, t.rad * wr(0.3, 1.1), wr(-1, 1) * t.rad * 0.6), c0 = top.clone().add(off); const g = blob(t.x * 0.37 + k * 5.1, t.near ? 8 : 5, true, 0.2);
       g.applyMatrix4(new THREE.Matrix4().compose(c0, new THREE.Quaternion(), V(s * wr(0.95, 1.15), s * wr(0.78, 0.96), s * wr(0.95, 1.15)))); g.computeVertexNormals(); withT(g, V(0, 1, 0));
-      const pp = g.attributes.position, P2 = new Float32Array(pp.count * 2); for (let q = 0; q < pp.count; q++) { P2[q * 2] = Math.atan2(pp.getZ(q) - c0.z, pp.getX(q) - c0.x) * s; P2[q * 2 + 1] = pp.getY(q) - c0.y; } g.setAttribute('aP', new THREE.BufferAttribute(P2, 2)); crowns[t.autumn ? 3 : 2].push(g);
+      const pp = g.attributes.position, P2 = new Float32Array(pp.count * 2); for (let q = 0; q < pp.count; q++) { P2[q * 2] = (pp.getZ(q) - c0.z) * 0.8 + (pp.getX(q) - c0.x) * 0.9; P2[q * 2 + 1] = pp.getY(q) - c0.y; } g.setAttribute('aP', new THREE.BufferAttribute(P2, 2)); crowns[t.autumn ? 3 : 2].push(g);
       if (t.near) for (let q = 0; q < 46; q++) { const d = V(wr(-1, 1), wr(-0.6, 1), wr(-1, 1)).normalize(); leafPts.push({ p: c0.clone().addScaledVector(d, s * wr(0.86, 1.03)), autumn: t.autumn }); } }
     t.crownC = top.clone().add(V(0, t.rad * 0.72, 0)); }
   scene.add(new THREE.Mesh(mergeGeometries(trunks), objMat(6, 3, V(0, 1, 0), inWood({ uPC: { value: 1 } }))));
@@ -1034,7 +1036,7 @@ void main(){
   m.frustumCulled = false; scene.add(m);
   // falling sheets: water leaves each lip in ropes; the last one goes over the cliff into the sea
   { const P2 = [], uv = [], O = [], D = [], ix = []; const sheet = (s, drop, wk, NU, NV, reach) => { const p = STREAM.at(s), b0 = P2.length / 3; for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) { P2.push(0, 0, 0); uv.push(-1 + 2 * j / NV, i / NU); O.push(p.x, p.e - 0.05, p.z, p.w * wk); D.push(p.tx, p.tz, drop, reach); if (i && j) { const a = b0 + (i - 1) * (NV + 1) + j - 1, b = a + 1, c = a + NV + 1, d = c + 1; ix.push(a, c, b, b, c, d); } } };
-    for (const [a, d] of FALLS) sheet(a - 0.1, d + 0.06, 0.86, 18, 40, 0.42); sheet(L - 0.4, STREAM.at(L).e + 0.6, 1.25, 60, 48, 5.5);
+    for (const [a, d] of FALLS) sheet(a - 0.1, d + 0.06, 0.86, 18, 40, 0.42); sheet(L - 0.4, STREAM.at(L).e + 0.6, 2.1, 60, 60, 10);
     const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(P2, 3)); fg.setAttribute('aUV', new THREE.Float32BufferAttribute(uv, 2)); fg.setAttribute('aO', new THREE.Float32BufferAttribute(O, 4)); fg.setAttribute('aD', new THREE.Float32BufferAttribute(D, 4)); fg.setIndex(ix);
     const fm = new THREE.Mesh(fg, new THREE.ShaderMaterial({ uniforms: streamU, side: THREE.DoubleSide, vertexShader: `attribute vec2 aUV; attribute vec4 aO, aD; uniform float uFlowT, uLevel; varying vec3 vW, vTg; varying vec2 vUV; varying float vDr; void main(){ float s=aUV.x,u=aUV.y, dr=aD.z; float tt=sqrt(2.*dr/9.81), v0=aD.w/(tt+.2)*(1.+uLevel*.5), f=u*tt; vec3 d=vec3(aD.x,0.,aD.y), sd=vec3(-aD.y,0.,aD.x); vec3 p=aO.xyz+d*(v0*f+.02*sin(s*7.+uFlowT*1.3))+sd*(s*aO.w*(1.+.22*u)+.015*sin(u*9.+s*13.)); p.y+=uLevel*.16-.5*9.81*f*f; vW=p; vUV=aUV; vDr=dr; vTg=normalize(d*v0+vec3(0.,-9.81*f-.05,0.)); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragmentShader: FR + `${COMMON}
@@ -1043,7 +1045,7 @@ void main(){ float s=vUV.x,u=vUV.y,t=uFlowT; float big=smoothstep(3.,12.,vDr); f
   float ww=woodW(vW.xz); float dap=min(shadowAt(vW,vec3(0.,1.,0.)),mix(1.,canopyLight(vW),ww)); float sh=.42+.5*rope+.2*mix(uDiff,uMDiff,ww)*dap-.1*u; float id=rope>.6-.12*uLevel+.12*u?3.:2.; sh*=mix(.45+.55*uDay,1.,ww);
   vec3 N=normalize(cross(vTg,vec3(vTg.z,0.,-vTg.x)+1e-3)); float dist=length(vW-uCamP), fog=1.-exp(-dist/uFogD); sh=mix(sh,uFogShade,fog); aux(ww,cocAt(dist),1.,.25); gl_FragColor=packL(sh,id,2.,lineAt(vW,N,vTg,dist,(rope-.5)*.8),0.); }` })); fm.frustumCulled = false; scene.add(fm); }
   // boulders: shouldering every fall, half-buried along the banks, some breaking the water; moss where it stays damp
-  const st = [], cush = []; const stone = (s, off, r, sy, sink, solid) => { const p = STREAM.at(s), x = p.x - p.tz * off, z = p.z + p.tx * off, det = r > 0.35 ? 7 : r > 0.14 ? 4 : 2, g = clean(blob(st.length * 1.37 + 3, det, false, 0.34)), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(sr(-0.2, 0.2), sr(0, TAU), sr(-0.2, 0.2))), y = Math.max(terrainH(x, z), p.e - p.d) + r * sy * (1 - 2 * sink) * 0.6, wl = p.e - 0.07;
+  const st = [], cush = []; const stone = (s, off, r, sy, sink, solid) => { const p = STREAM.at(s), x = p.x - p.tz * off, z = p.z + p.tx * off; if (trail2D(x, z) < r * 1.2 + 0.5) return; const det = r > 0.35 ? 7 : r > 0.14 ? 4 : 2, g = clean(blob(st.length * 1.37 + 3, det, false, 0.34)), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(sr(-0.2, 0.2), sr(0, TAU), sr(-0.2, 0.2))), y = Math.max(terrainH(x, z), p.e - p.d) + r * sy * (1 - 2 * sink) * 0.6, wl = p.e - 0.07;
       g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), q, V(r * sr(1, 1.4), r * sy, r * sr(0.85, 1.15)))); g.computeVertexNormals(); withT(g, V(0, wl, 0)); st.push(g); if (solid && r > 0.3) OBST.push([x, z, r * 0.85]);
       if (r > 0.12) { const pp = g.attributes.position, nn = g.attributes.normal, n = Math.round(5 + r * 34); for (let k = 0; k < n; k++) { const i = Math.floor(srnd() * pp.count); if (nn.getY(i) < 0.35 || pp.getY(i) < wl + 0.05 || vnoise(pp.getX(i) * 5, pp.getZ(i) * 5) < 0.36) continue; cush.push([V(pp.getX(i), pp.getY(i), pp.getZ(i)), V(nn.getX(i), nn.getY(i), nn.getZ(i)), sr(0.6, 1.3) * clamp(r * 0.2, 0.03, 0.09)]); } } };
   for (const [a, d] of FALLS) { const w = STREAM.Wd(a); for (const sd of [-1, 1]) { stone(a + sr(-0.1, 0.25), sd * (w + 0.16), 0.36 + d * 0.42, 1.15, 0.12, true); stone(a + sr(0.6, 1.1), sd * (w + 0.75), 0.3 + d * 0.32, 0.9, 0.2, true); stone(a - sr(0.5, 0.9), sd * (w + 0.35), 0.24 + d * 0.2, 0.8, 0.25, true); } const n = Math.round(w * 5); for (let k = 0; k < n; k++) { const u = -0.95 + 1.9 * (k + sr(0.2, 0.8)) / n; stone(a - 0.18 + sr(-0.06, 0.06), u * w, sr(0.09, 0.2), 0.55, 0.45, false); } for (let k = 0; k < 6; k++) stone(a + sr(0.9, 3), sr(-0.8, 0.8) * STREAM.Wd(a + 1.5), sr(0.12, 0.3), 0.7, 0.25, false); }
@@ -1148,15 +1150,15 @@ function wrFree(x, z) { const L = WR.layer; WR.nl = L;
   if (L === 'deck') { const q = WR.hit(x, z, WR.DECK_Y); if (q.u > WR.gang[0] && q.u < WR.gang[1] && q.v > WR.bAt(q.u, WR.DECK_Y) - 0.2) { WR.nl = 'ramp'; return true; } if (q.u < -12.4 || q.u > 11.2 || Math.abs(q.v) > WR.bAt(q.u, WR.DECK_Y) - 0.22) return false; if (q.u > WR.stair[0] && q.u < WR.stair[1] - 0.1 && Math.abs(q.v) < 0.9) { if (q.u > WR.stair[1] - 0.35) { WR.nl = 'hold'; return true; } return false; } if (Math.abs(q.u - 1.5) < 0.42 && Math.abs(q.v) < 0.42) return false; const inWH = q.u > -10.1 && q.u < -5.3 && Math.abs(q.v) < 2.1, wasWall = q.u > -10.1 && q.u < -9.85 || q.u < -5.3 && q.u > -5.55 && Math.abs(q.v) > 0.6 || (q.u > -10.1 && q.u < -5.3 && Math.abs(Math.abs(q.v) - 2) < 0.14); if (inWH && wasWall) return false; if (Math.hypot(q.u + 6.5, q.v) < 0.45) return false; return true; }
   if (L === 'ramp') { const q = rampS(x, z); if (q.w > 0.6) return false; if (q.s < 0.02) { WR.nl = 'deck'; return true; } if (q.s > 0.96) { WR.nl = 'ground'; return true; } return true; }
   const q = WR.hit(x, z, 1.3); const ramp = rampS(x, z); if (ramp.s > 0.86 && ramp.s < 0.97 && ramp.w < 0.6) { WR.nl = 'ramp'; return true; } if (Math.abs(q.u) < 13.3 && Math.abs(q.v) < WR.beam(q.u) + 0.25) { if (q.v > 0 && q.u > WR.breach[0] && q.u < WR.breach[1]) { if (q.v < WR.bAt(q.u, 1.3) - 0.15) WR.nl = 'hold'; return true; } return false; } return true; }
-const PLACES = { 6: ['THE FARM', 0, 0, -1.45], 1: ['THE HOUSE', HOUSE.x - 8, HOUSE.z - 12, 3.4], 2: ['THE PIER', PIER_X, zL - 6, 3.14], 5: ['THE WRECK', 104, WR.O.z + 13, 3.0], 3: ['TWISTED TREE', CC.x + 3, CC.z - 9.5, 3.45], 4: (() => { const a = STREAM.at(94.5), f = STREAM.at(88), x = a.x - a.tz * -3.1, z = a.z + a.tx * -3.1; return ['SRUTHÁN', x, z, Math.atan2(f.x - x, -(f.z - z))]; })() };
+const PLACES = { 6: ['THE FARM', 0, 0, -1.45], 1: ['THE HOUSE', HOUSE.x - 8, HOUSE.z - 12, 3.4], 2: ['THE PIER', PIER_X, zL - 6, 3.14], 5: ['THE WRECK', 104, WR.O.z + 13, 3.0], 3: ['TWISTED TREE', CC.x + 3, CC.z - 9.5, 3.45], 4: (() => { const a = STREAM.at(94.5), f = STREAM.at(88), x = a.x - a.tz * 3.6, z = a.z + a.tx * 3.6; return ['SRUTHÁN', x, z, Math.atan2(f.x - x, -(f.z - z))]; })() };
 function walkTo(k) { const p = PLACES[k]; if (!p) return; if (k == 6 && typeof FARM_SPOT !== 'undefined') { p[1] = FARM_SPOT.x; p[2] = FARM_SPOT.z; } WALK.x = p[1]; WALK.z = p[2]; WALK.yaw = p[3]; WR.layer = WR.nl = 'ground'; WALK.y = groundAt(WALK.x, WALK.z); WALK.vx = WALK.vz = 0; WALK.idle = 0; WALK.drove = true; VIEW.snap = true; }
-walkTo(4);
+walkTo(3); { WALK.x = 33; WALK.z = 100.5; WALK.yaw = -1.25; WALK.pitch = -0.03; WALK.y = groundAt(33, 100.5); }   // arrive on the way: the wood ahead, the sea at her shoulder
 function walkFree(x, z, ox, oz) {
   if (WR.layer === 'ground' && (onBridge(x, z) || onBridge(ox, oz)) && terrainH(x, z) > WOOD.bridge.deck - 2) return true;
   if (inPier(x, z)) return true; const stair = Math.abs(x - PIER_X) < 1.6 && z >= zL && z <= zT + 3; if (stair) return true;
   const nearW = Math.abs(x - 100) < 70; if (WR.layer !== 'ground' || (nearW && Math.hypot(x - WR.O.x, z - WR.O.z) < 26)) { if (!wrFree(x, z)) return false; if (WR.layer !== 'ground' || WR.nl !== 'ground') return true; }
   const h = terrainH(x, z); if (h < (nearW ? -0.75 : 0.3)) return false;
-  const h0 = terrainH(ox, oz), dd = Math.hypot(x - ox, z - oz) || 1e-4; if (Math.abs(h - h0) / dd > 1.6 && h < h0 + 8) return false;
+  const h0 = terrainH(ox, oz), dd = Math.hypot(x - ox, z - oz) || 1e-4; if (Math.abs(h - h0) / dd > (PMAP.at(x, z, 1) < 2.2 ? 3 : 1.6) && h < h0 + 8) return false;
   if (WR.layer === 'ground') for (const o of OBST) if ((x - o[0]) ** 2 + (z - o[1]) ** 2 < o[2] * o[2]) return false;
   if (HOOKS.walkBlock && HOOKS.walkBlock(x, z, ox, oz)) return false; return true;
 }
@@ -1185,7 +1187,7 @@ function walkStep(dt) { dt = Math.min(dt, 0.1); const W = WALK, k = W.keys;
     DIR.look = lensCam(dt, keeper.pos.x, keeper.pos.y + 1.75, keeper.pos.z, W.yaw, W.pitch, 5.6, 0.5); DIR.look.fov = 52; return; }
   VIEW.mode = viewMode(); keeperVisitor(dt, sp); const L = W.look;
   if (VIEW.mode === 'eyes') { const eye = lerp(1.62, 0.34, W.kneel) + 0.028 * Math.sin(W.bob * 2) * Math.min(sp, 3) * (1 - W.kneel), cp = Math.cos(W.pitch); L.p.set(W.x, W.y + eye, W.z); L.tgt.set(W.x + sy * cp * 20, W.y + eye + Math.sin(W.pitch) * 20, W.z - cy * cp * 20); L.fov = lerp(62, 46, W.kneel); VIEW.snap = true; }
-  else { const onBoard = WR.layer !== 'ground'; lensCam(dt, W.x, W.y + lerp(1.75, 0.95, W.kneel), W.z, W.yaw, W.pitch, (onBoard ? 2.8 : VIEW.dist) * lerp(1, 0.62, W.kneel), onBoard ? 0.35 : 0.55); L.fov = lerp(58, 48, W.kneel); }
+  else { const onBoard = WR.layer !== 'ground'; lensCam(dt, W.x, W.y + lerp(1.75, 0.95, W.kneel), W.z, W.yaw, W.pitch, (onBoard ? 2.8 : VIEW.dist) * lerp(1, 0.62, W.kneel), onBoard ? 0.35 : 1.0); L.fov = lerp(58, 48, W.kneel); }
   DIR.look = L; }
 function placeName(x = camera.position.x, z = camera.position.z) { const dc = Math.hypot(x - CC.x, z - CC.z), n = streamNear(x, z).d; if (WR.layer === 'hold') return 'THE WRECK · HOLD'; if (WR.layer === 'deck' || WR.layer === 'ramp') { const q = WR.hit(x, z, WR.DECK_Y); return q.u < -5.3 && q.u > -10.1 && Math.abs(q.v) < 2 ? 'THE WRECK · WHEELHOUSE' : 'THE WRECK · DECK'; } if (Math.hypot(x - WR.O.x, z - WR.O.z) < 34) return 'THE WRECK'; if (dc < 14) return 'TWISTED TREE'; if (n < 7) return 'SRUTHÁN'; if (dc < 70) return 'THE WOOD'; if (inPier(x, z)) return 'THE PIER'; if (Math.hypot(x - HOUSE.x, z - HOUSE.z) < 24) return 'THE HOUSE'; if (coastZ(x) + 18 > z) return 'THE SHORE'; return 'THE HEADLAND'; }
 let WOODQ = 1, STREAMQ = 0, WRECKQ = 0, HOLDQ = 0;
@@ -2382,7 +2384,7 @@ const CREW = [
       let want; if (boat.out) want = boat.pos.clone().add(V(0, 1, 0));
       else if (live.ev === 'eye' && (live.subject === 'sun' ? SUND : MOOND).y > -0.01) want = c.p.clone().add((live.subject === 'sun' ? SUND : MOOND).clone().multiplyScalar(800));
       else if (live.ev === 'stack') want = STACKS[0].p.clone().setY(20);
-      else want = [STACKS[0].p.clone().setY(16), V(240, 30, -150), PIER_END.clone()][Math.floor(t / 120) % 3];
+      else want = [STACKS[0].p.clone().setY(16), V(240, 30, -150), PIER_END.clone()][(Math.floor(t / 120) % 3 + 3) % 3];
       c.tgt.lerp(want, 0.01); } },
   { name: 'STAIR', fov: 54, p: V(PIER_X - 7, terrainH(PIER_X - 7, zT + 2) + 2.2, zT + 2), upd(c, t) { c.tgt.set(PIER_X + 6 + 3 * Math.sin(t / 37), -2, zL - 45); } },
   { name: 'CLIFF FACE', fov: 46, p: V(-15, 9, -175), upd(c, t) { c.p.y = 9 + 0.6 * Math.sin(t * 0.3); c.tgt.set(-100, 14 + 4 * Math.sin(t / 47), -95); } },
@@ -2722,6 +2724,6 @@ window.MZ = { scene, camera, renderer, THREE, terrainH, rtData, OBST,
   analyser() { return AUD.an; },
   audio: AUD,
   farm: FARM, get air() { return { w: AIR.w, aper: AIR.aper, focus: AIR.focus, photo: PU.uPhoto.value, lines: IH }; }, wood: WOOD, stream: STREAM, info: renderer.info,
-  walk: { get s() { return { x: WALK.x, y: WALK.y, z: WALK.z, yaw: WALK.yaw, place: WALK.place }; }, go: (k) => walkTo(k), get layer() { return WR.layer; }, sim(n, dt = 0.05) { for (let i = 0; i < n; i++) walkStep(dt); }, wr: (u, y, v) => WR.toW(u, y, v).toArray(), get ramp() { return { A: WR.ramp.A.toArray(), B: WR.ramp.B.toArray() }; }, hit: (x, z, y) => WR.hit(x, z, y), set(x, z, yaw, pitch = -0.06) { WALK.x = x; WALK.z = z; WALK.yaw = yaw; WALK.pitch = pitch; WALK.y = groundAt(x, z); }, kneel(v) { WALK.kneeling = v; }, press(k, v) { WALK.keys[k] = v; }, streamPts: STREAM.pts.filter((_, i) => i % 40 === 0).map(p => [p.x, p.z]), cc: CC },
+  walk: { ways: WAYS, free: (x, z, a, b) => walkFree(x, z, a, b), face(y) { WALK.yaw = y; WALK.idle = 0; }, off() { WALK.on = false; DIR.look = null; }, get s() { return { x: WALK.x, y: WALK.y, z: WALK.z, yaw: WALK.yaw, place: WALK.place }; }, go: (k) => walkTo(k), get layer() { return WR.layer; }, sim(n, dt = 0.05) { for (let i = 0; i < n; i++) walkStep(dt); }, wr: (u, y, v) => WR.toW(u, y, v).toArray(), get ramp() { return { A: WR.ramp.A.toArray(), B: WR.ramp.B.toArray() }; }, hit: (x, z, y) => WR.hit(x, z, y), set(x, z, yaw, pitch = -0.06) { WALK.x = x; WALK.z = z; WALK.yaw = yaw; WALK.pitch = pitch; WALK.y = groundAt(x, z); }, kneel(v) { WALK.kneeling = v; }, press(k, v) { WALK.keys[k] = v; }, streamPts: STREAM.pts.filter((_, i) => i % 40 === 0).map(p => [p.x, p.z]), cc: CC },
 };
 </script>

@@ -45,3 +45,16 @@ HEN on the land, the farm's events, BREAKWATER on the shore, HAMBURGER CAVE hidd
 - The info box says THE HEADLAND when you stand in the farm.
 - Third-person camera only avoids the ground, not walls, trees or the wreck's hull.
 Tested in headless software rendering only, not on a real GPU or phone. Starts in daylight when it is night in Galway. Collision is circles and slope limits. The tree's birds, footbridges, leaves and its own events and sound are not ported.
+
+## v2.html: INVERLAND, one territory, each place in its own print (for review, 2026-12-25)
+
+`v2.html` is a separate build with its own saved state (`mzworld-inverland-v2`). `index.html` is unchanged by it.
+
+- **Matter by place.** Every surface carries the print of the place it belongs to, wherever it is seen from: HEADLAND (Atlantic inks, carved lines), TWISTED TREE (its own six inks, scooped crowns, licorice trunk, russet litter, lemon clearing), SRUTHÁN (cobbled bed, moss, rope falls), FARM (its stone, pasture and whitewash), THE WRECK (silver plate).
+- **Air by lens.** Sky, sun, haze, focus and info-box inks follow where the lens stands. HEADLAND's carved sky breaks into TWISTED TREE's grain; the wood keeps its held morning while the headland runs on relay time; colour drains to the plate on the way down to the wreck.
+- **Joins.** One ground shader decides grass, path, litter, moss or stone gradually. The wood thins out onto the headland. SRUTHÁN now runs from the wood to the cliff and falls into the sea, carrying red leaves. A timber bridge crosses it. Paths run house to wood to tree, down SRUTHÁN's bank, house to wreck cove, and on to Bernard's road.
+- **Fidelity.** Up to 1080 lines (720 on touch devices), sun shadows, contact shading, depth of field, grass around the walker, painted paths. Resolution drops by itself if frames run slow; `?lines=720` fixes it.
+- **Included from the unmerged foundations branch:** relay sun, averaged weather, walking as the keeper in third person.
+- **Engine.** three.js r170, custom GLSL. Weather from Open-Meteo.
+- **Checked** in software rendering only: every path walked both ways in simulation (the house path stops at the cottage wall), the wreck boarded, six simulated hours unattended, desktop and phone sizes. **Not checked:** speed on a real graphics card or phone.
+- **Not in yet:** HEN, BREAKWATER, HAMBURGER CAVE, the skate garden.
