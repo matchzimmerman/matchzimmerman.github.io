@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Plant FARM (BIT FIELD 050) into INVERIN (shipwreck version). Reads the built farm index.html and INVERIN's index.html,
+"""Plant FARM (BIT FIELD 045) into INVERIN (shipwreck version). Reads the built farm index.html and INVERIN's index.html,
 writes INVERIN's index.html with the farm module. Re-runnable from a clean INVERIN source."""
 import re, sys
 FARM, INV, OUT = sys.argv[1], sys.argv[2], sys.argv[3]   # farm index.html (branch mz-world/farm-045), clean INVERIN index.html, output
-HEAD = "/* ====================================================================== INVERIN: FARM (BIT FIELD 050), Bernard's farm, planted inland east of the wreck\n   The farm runs in its own local frame (+x north, +z east, metres from the SHEEPDOG anchor), inside a group that places it in INVERIN:\n   world x = FARM_O.x + local z, world z = FARM_O.z + local x. North stays north, east stays east, the bay is to the south. */\nconst FARM_O = { x: 360, z: 140 };\nconst FARM_NEAR = { x0: -125, x1: 235, z0: -205, z1: 95 };   // the farm's fine ground, local\nconst inFarmNear = (x, z) => { const fx = z - FARM_O.z, fz = x - FARM_O.x; return fx > FARM_NEAR.x0 + 1.5 && fx < FARM_NEAR.x1 - 1.5 && fz > FARM_NEAR.z0 + 1.5 && fz < FARM_NEAR.z1 - 1.5; };\nconst HOOKS = {};\n"
+HEAD = "/* ====================================================================== INVERIN: FARM (BIT FIELD 045), Bernard's farm, planted inland east of the wreck\n   The farm runs in its own local frame (+x north, +z east, metres from the SHEEPDOG anchor), inside a group that places it in INVERIN:\n   world x = FARM_O.x + local z, world z = FARM_O.z + local x. North stays north, east stays east, the bay is to the south. */\nconst FARM_O = { x: 360, z: 140 };\nconst FARM_NEAR = { x0: -125, x1: 235, z0: -205, z1: 95 };   // the farm's fine ground, local\nconst inFarmNear = (x, z) => { const fx = z - FARM_O.z, fz = x - FARM_O.x; return fx > FARM_NEAR.x0 + 1.5 && fx < FARM_NEAR.x1 - 1.5 && fz > FARM_NEAR.z0 + 1.5 && fz < FARM_NEAR.z1 - 1.5; };\nconst HOOKS = {};\n"
 F = open(FARM).read().split('\n')
 src = open(INV).read()
 L = lambda a, b: '\n'.join(F[a - 1:b])          # 1-based inclusive line slice of the farm build
