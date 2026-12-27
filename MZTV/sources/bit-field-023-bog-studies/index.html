@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MZTV · BIT FIELD 023 · BOG STUDIES · v4 · INVERIN</title>
+<title>MZTV · BIT FIELD 023 · BOG STUDIES · v5 · INVERIN</title>
 <!--
   MZTV · BIT FIELD 023 · BOG STUDIES
   Standing in the bog above Inverin. The only subject is wind moving through grass: purple moor grass tussocks, heather,
   a rhododendron, granite erratics and bog pools, under the real sun and moon over Inverin and the live weather there (Open-Meteo).
   Gusts are a field that travels across the bog at the real wind speed; every blade, leaf, pool and sound reads the same field.
   Params: ?info=0 ?audio=0 ?seed=N ?rate=N (clock speed) ?hour=H (Inverin start hour) ?utc=ISO ?data=JSON ?wind=M/S ?gust=M/S ?dir=DEG
-          ?cover=0..1 ?rain=MM ?shot=KIND (hold one MZ.CAM shot) ?cam=stand (the v1-v3 standing view) ?face=wind|across ?yaw=RAD ?pitch=RAD ?fov=DEG ?height=M ?q=0..2 ?fresh=1 ?capture=1
+          ?cover=0..1 ?rain=MM ?shot=KIND (hold one MZ.CAM shot) ?cam=stand (the v1-v3 standing view) ?face=wind|across ?yaw=RAD ?pitch=RAD ?fov=DEG ?height=M ?q=0..2 ?fresh=1 ?capture=1 ?turf=season (only the turf work that belongs to the date)
   Keys: i info
 -->
 <style>
@@ -84,7 +84,7 @@ vec4 vegAt(vec2 p){ float r0 = length(p);
   float dens = 0.55 + 0.45 * vn(p / 5.3 + vec2(9.9, 2.7));
   return vec4(pool, heath, moss, dens); }
 `;
-function veg(x, z) { const r0 = Math.hypot(x, z);
+function natVeg(x, z) { const r0 = Math.hypot(x, z);
   const pf = vn(x / 28 + 31.7, z / 28 - 12.3) * 0.65 + vn(x / 9 + 4.1, z / 9 + 8.8) * 0.35
     + 0.46 * Math.exp(-((x + 13) * (x + 13) + (z + 9) * (z + 9)) / 24) * (0.75 + 0.5 * vn(x / 2.1, z / 2.1)) + 0.42 * Math.exp(-((x - 16) * (x - 16) + (z - 11) * (z - 11)) / 13) * (0.75 + 0.5 * vn(x / 1.7 + 5, z / 1.7 + 5));
   const pool = sstep(PT0, PT1, pf) * (1 - sstep(350, 420, r0)) * sstep(6, 9, r0);
@@ -94,14 +94,61 @@ function veg(x, z) { const r0 = Math.hypot(x, z);
 const SEA_Y = -41;
 const NEARP = [[-13, -9, 7.5], [16, 11, 6]], rawH = (x, z) => 2.4 * (fbm(x / 90 + 3.1, z / 90 - 7.7, 3) - 0.5) + 0.8 * (vn(x / 24 + 11.3, z / 24 - 5.2) - 0.5);
 for (const q of NEARP) { let m = 1e9; for (let a = 0; a < 16; a++) for (const r of [0, 2, 3.5, 5]) m = Math.min(m, rawH(q[0] + Math.cos(a * Math.PI / 8) * r, q[1] + Math.sin(a * Math.PI / 8) * r)); q.push(m - 0.1); }   // the lowest point of its rim
-function groundH(x, z) {
+function natH(x, z) {
   let h = 2.4 * (fbm(x / 90 + 3.1, z / 90 - 7.7, 3) - 0.5) + 0.8 * (vn(x / 24 + 11.3, z / 24 - 5.2) - 0.5);
   h += 3.8 * sstep(55, 195, z) * (0.75 + 0.5 * vn(x / 60 + 2.2, 4.4));
   if (z < -60) h -= 46 * Math.pow((-z - 60) / 3000, 0.85);
-  const v = veg(x, z); h += 0.22 * (vn(x / 1.4 + 0.7, z / 1.4 - 3.9) - 0.5) * (1 - v.pool) - 0.12 * v.pool;
+  const v = natVeg(x, z); h += 0.22 * (vn(x / 1.4 + 0.7, z / 1.4 - 3.9) - 0.5) * (1 - v.pool) - 0.12 * v.pool;
   for (const [px, pz, pr, L] of NEARP) { const d = Math.hypot(x - px, z - pz); if (d < pr) { const k = sstep(0.02, 0.45, v.pool + v.moss); h = lerp(lerp(h, Math.max(L + 0.04, lerp(L + 0.05, h, sstep(3, pr, d))), 1 - k), L, k); } }
   return h;
 }
+
+/* ================= the turf: where it has been cut =================
+   South Connemara practice: the slane goes straight down from the top of the bank ("underfooting"), one bar at a time; a bar is one slane deep, 0.30 to 0.45 m.
+   CUTS[0] is this year's bank: a sheer face three bars deep with the top bar already off along part of it, water lying at its foot, and the ground
+   in front cut away in earlier years and grown over. The others are old channels, slumped, wet and going back to bog.
+   Everything reads groundH and veg, so the grass, the lens, the shadows and the sound all know the channels are there. */
+const BAR = 0.4, CUTS = [
+  { x: 3.2, z: -16, ang: -1.45, L: 10.5, W: 8.2, D: 3 * BAR, fresh: true, ledge: 3 },
+  { x: -12, z: 11.2, ang: 0.12, L: 7.5, W: 2.7, D: 0.75 },
+  { x: 21.5, z: -24, ang: -1.5, L: 7.5, W: 2.4, D: 0.85 } ];
+for (const c of CUTS) { c.a = [Math.cos(c.ang), Math.sin(c.ang)]; c.n = [-c.a[1], c.a[0]]; c.w1 = c.fresh ? 1.3 : 0.9; let s = 0; for (let i = -4; i <= 4; i++) { const u = c.L * i / 5, w = c.fresh ? 0.6 : -c.W / 2; s += natH(c.x + c.a[0] * u + c.n[0] * w, c.z + c.a[1] * u + c.n[1] * w); } c.F = s / 9 - c.D; c.Lw = c.F + (c.fresh ? -0.05 : 0.06); }
+const cutUW = (c, x, z) => { const dx = x - c.x, dz = z - c.z; return [dx * c.a[0] + dz * c.a[1], dx * c.n[0] + dz * c.n[1]]; };
+const cutXZ = (c, u, w) => [c.x + c.a[0] * u + c.n[0] * w, c.z + c.a[1] * u + c.n[1] * w];
+const lipOf = (c, u) => c.fresh ? 0.22 * (vn(u / 2.3 + 40, 3.3) - 0.5) + 0.035 * (vn(u / 0.13, 71.3) - 0.5) : 0;   // the line of the face: never quite straight, one slane width at a time
+const inCut = (c, u, w) => Math.abs(u) < c.L + 0.7 && w > -c.W - 1.2 && w < c.w1;
+// the ground in a cut: h height, water 0..1, peat 0..1 bare, grow 0..1 regrown, d metres below the old surface. ws is measured from the face
+function cutAt(c, u, ws, x, z, N) {
+  const o = { h: N, water: 0, peat: 0, grow: 0, d: 0 }, rag = 0.9 * (vn(x / 1.9 + 7, z / 1.9 + 2) - 0.5), n1 = vn(x / 0.8 + 21, z / 0.8 - 4) - 0.5, n2 = vn(x / 0.23 + 3, z / 0.23 + 8) - 0.5;
+  if (c.fresh) {
+    if (ws > 0.45 || u >= c.L) return o;
+    if (ws > 0) { if (u > c.ledge) { o.h = N - BAR + 0.03 * n2; o.d = BAR; o.peat = 1; } return o; }
+    const kn = sstep(-c.L, -c.L + 2.6, u + rag * 0.6), fresh = sstep(-2.9, -2.1, ws + rag * 0.7);
+    let fl = c.F + 0.09 * n1 + 0.05 * n2 - 0.2 * Math.exp(-Math.pow((ws + 0.62 + rag * 0.25) / 0.42, 2));
+    const old = c.F + 0.24 + 0.34 * n1 + 0.22 * (vn(x / 2.7, z / 2.7 + 9) - 0.5), ko = sstep(-c.W - 0.4, -c.W + 1.7, ws + rag) * (1 - sstep(c.L - 2.8, c.L - 0.4, u + rag));
+    let f = lerp(old, fl, fresh);
+    if (ws > -1.25) { if (u > c.L - 0.55) f = N - BAR; else if (u > c.L - 1.1) f = N - 2 * BAR; o.h = lerp(N, f, kn); }   // the working end: one bar, two bars, three
+    else o.h = lerp(N, f, Math.min(kn, ko));
+    o.peat = fresh * sstep(0.3, 0.8, kn) * (1 - 0.5 * sstep(-1.2, -2.6, ws) * vn(x / 0.6, z / 0.6)); o.grow = 1 - fresh;
+  } else {
+    const k = sstep(-c.W - 0.35, -c.W + 1.0, ws + rag * 0.7) * (1 - sstep(-0.42, 0.02, ws + rag * 0.25)) * sstep(-c.L, -c.L + 1.8, u + rag) * (1 - sstep(c.L - 1.8, c.L, u + rag));
+    o.h = lerp(N, c.F + 0.1 + 0.36 * n1 + 0.05 * n2, k); o.grow = k; o.peat = 0.25 * sstep(0.62, 0.8, vn(x / 0.7 + 60, z / 0.7)) * k;
+  }
+  o.d = Math.max(0, N - o.h); if (o.h < c.Lw + 0.03) { o.water = sstep(0.03, -0.045, o.h - c.Lw); if (o.water > 0.12) { o.h = Math.min(o.h, c.Lw + 0.012); o.h = lerp(o.h, c.Lw, sstep(0.12, 0.4, o.water)); } }
+  return o; }
+function cutHere(x, z, N) { for (const c of CUTS) { if (Math.abs(x - c.x) > 13 || Math.abs(z - c.z) > 13) continue; const [u, w] = cutUW(c, x, z); if (inCut(c, u, w)) return cutAt(c, u, w - lipOf(c, u), x, z, N == null ? natH(x, z) : N); } return null; }
+function groundH(x, z) { const N = natH(x, z), o = cutHere(x, z, N); return o ? o.h : N; }
+function veg(x, z) { const v = natVeg(x, z), o = cutHere(x, z); if (!o || o.d < 0.05) return v; const g = o.grow; return { pool: o.water, heath: v.heath * (1 - g) * 0.5 + g * 0.35 * sstep(0.55, 0.7, vn(x / 1.7 + 80, z / 1.7)), moss: Math.max(v.moss, 0.55 * g * sstep(0.45, 0.6, vn(x / 1.2 + 33, z / 1.2))) * (1 - o.water), dens: lerp(v.dens, 0.4 + 0.5 * vn(x / 2.1, z / 2.1 + 50), g) }; }
+/* the drying ground lies on top of the bank, the oldest turf furthest from the slane. The donkey path runs behind it */
+const TB = CUTS[0], OCC = { S: 512, a: new Uint8Array(512 * 512) };
+const occ = (x, z) => { const X = Math.floor((x + 32) * 8), Z = Math.floor((z + 32) * 8); return X < 0 || Z < 0 || X > 511 || Z > 511 ? 0 : OCC.a[Z * 512 + X]; };
+function occSet(x, z, r) { for (let i = Math.floor((x - r + 32) * 8); i <= (x + r + 32) * 8; i++) for (let j = Math.floor((z - r + 32) * 8); j <= (z + r + 32) * 8; j++) if (i >= 0 && j >= 0 && i < 512 && j < 512) OCC.a[j * 512 + i] = 1; }
+// how much of a blade is left standing here: nothing on bare peat or under a sod, trodden short on the drying ground and the path
+function treadAt(x, z) { if (Math.abs(x - TB.x) > 17 || Math.abs(z - TB.z) > 16) { const o = cutHere(x, z); return o && o.peat > 0.5 ? 0 : 1; }
+  if (occ(x, z)) return 0; const o = cutHere(x, z); if (o && (o.peat > 0.45 || o.water > 0.3)) return 0;
+  const [u, w] = cutUW(TB, x, z), j = 0.8 * (vn(x / 1.3 + 5, z / 1.3) - 0.5);
+  let k = 1; const dry = sstep(-TB.L + 0.2, -TB.L + 1.4, u + j) * (1 - sstep(TB.L - 0.6, TB.L + 0.8, u + j)) * sstep(0.0, 0.5, w) * (1 - sstep(7.6, 8.8, w + j)); k = lerp(k, 0.34 + 0.3 * vn(x / 0.5, z / 0.5), dry);
+  const path = Math.exp(-Math.pow((w - 9.7 + 0.5 * Math.sin(u * 0.16)) / 0.62, 2)); return k * (1 - 0.72 * path); }
 
 /* ================= place: the bog above Inverin, Connemara ================= */
 const SITE = { name: 'INVERIN BOG', lat: 53.247, lon: -9.468, tz: 'Europe/Dublin' };
@@ -281,8 +328,8 @@ const clouds = new THREE.Mesh(new THREE.SphereGeometry(10000, 48, 24), cloudMat)
 const RNG = mulberry(SEED);
 const starGeo = new THREE.BufferGeometry(); { const p = [], s = []; for (let i = 0; i < 4000; i++) { const th = RNG() * TAU, y = RNG() * 0.97 + 0.03, r = Math.sqrt(1 - y * y); p.push(Math.cos(th) * r * 9000, y * 9000, Math.sin(th) * r * 9000); s.push(Math.pow(RNG(), 6) * 3 + 0.6); }
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); starGeo.setAttribute('size', new THREE.Float32BufferAttribute(s, 1)); }
-const starMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uA: { value: 0 } },
-  vertexShader: `attribute float size; varying float vS; void main(){ vS = size; gl_PointSize = 0.9 + size * 0.7; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position.z = gl_Position.w*0.9999; }`,
+const starMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uA: { value: 0 }, uK: { value: innerHeight / 1080 } },
+  vertexShader: `attribute float size; uniform float uK; varying float vS; void main(){ vS = size; gl_PointSize = (0.9 + size * 0.55) * uK; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position.z = gl_Position.w*0.9999; }`,
   fragmentShader: `uniform float uA; varying float vS; void main(){ float a = smoothstep(0.5,0.0,length(gl_PointCoord-0.5)); gl_FragColor = vec4(vec3(0.9,0.93,1.0)*(0.25+vS*0.42), a*uA); }` });
 scene.add(new THREE.Points(starGeo, starMat));
 const moonMat = new THREE.ShaderMaterial({ uniforms: { uSunDir: { value: V3(0, -1, 0) }, uA: { value: 1 } }, transparent: true, depthWrite: false,
@@ -355,10 +402,25 @@ function terrainGeometry() {
   for (let j = 0; j < NA; j++) idx.push(0, vi(1, j + 1), vi(1, j));
   for (let i = 1; i < rings.length - 1; i++) for (let j = 0; j < NA; j++) { const a = vi(i, j), b = vi(i, j + 1), c = vi(i + 1, j), d = vi(i + 1, j + 1); idx.push(a, b, c, b, d, c); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.boundingSphere = new THREE.Sphere(V3(), 1e5); return g; }
-const terrainMat = mat(`varying vec3 vW; varying vec3 vNrm; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vNrm = normal; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+const terrainMat = mat(`varying vec3 vW; varying vec3 vNrm;
+#ifdef CUT
+attribute vec4 aT; varying vec4 vT;
+#endif
+void main(){
+#ifdef CUT
+vT = aT;
+#endif
+vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vNrm = normal; gl_Position = projectionMatrix * viewMatrix * wp; }`,
   GL_NOISE + GL_FIELD + GL_LIGHT + `varying vec3 vW; varying vec3 vNrm; uniform sampler2D uCan, uLitA, uLitN, uMosA, uMosN;
+#ifdef CUT
+  varying vec4 vT;
+#endif
   void main(){
-    vec3 wp = vW; vec2 p = wp.xz; float dist = length(wp - uCam); vec3 V = normalize(uCam - wp);
+    vec3 wp = vW; vec2 p = wp.xz;
+#ifndef CUT
+    ${CUTS.map(c => `{ vec2 q = p - vec2(${c.x.toFixed(3)}, ${c.z.toFixed(3)}); float u = dot(q, vec2(${c.a[0].toFixed(5)}, ${c.a[1].toFixed(5)})), w = dot(q, vec2(${c.n[0].toFixed(5)}, ${c.n[1].toFixed(5)})); if (abs(u) < ${(c.L + 0.45).toFixed(3)} && w > ${(-c.W - 0.85).toFixed(3)} && w < ${(c.w1 - 0.3).toFixed(3)}) discard; }`).join(' ')}
+#endif
+ float dist = length(wp - uCam); vec3 V = normalize(uCam - wp);
     vec3 N = normalize(vNrm); if (N.y < 0.0) N = -N;
     // wind + cloud shadow: from the field texture near the viewer, computed directly further out
     vec2 fu = (p - uFieldC) / uFieldS; float g, sh;
@@ -372,7 +434,12 @@ const terrainMat = mat(`varying vec3 vW; varying vec3 vNrm; void main(){ vec4 wp
       vec3 H = normalize(uSunDir + V); float lit = 1.0 - sh * 0.9;
       vec3 col = mix(vec3(0.004, 0.012, 0.016) * (envC(vec3(0.0, 1.0, 0.0), 1.0) * 4.0 + 0.02), envC(R, 0.08), fr) + uSunCol * lit * (pow(max(dot(Nw, H), 0.0), 900.0) * 30.0 + pow(max(dot(Nw, H), 0.0), 60.0) * 0.25);
       gl_FragColor = vec4(fogIt(col, wp, 1.0), 1.0); return; }
-    vec4 vg = vegAt(p); float pool = vg.x, heath = vg.y, moss = vg.z, dens = vg.w;
+    vec4 vg = vegAt(p); float pool = vg.x, heath = vg.y, moss = vg.z, dens = vg.w, pt = 0.0, damp = 0.0, steep = 0.0;
+#ifdef CUT
+    vec3 Ng = normalize(cross(dFdx(wp), dFdy(wp))); if (Ng.y < 0.0 || dot(Ng, V) < -0.2) Ng = -Ng; steep = 1.0 - smoothstep(0.35, 0.62, abs(Ng.y));
+    pool = vT.x * (1.0 - steep); { float kc = smoothstep(0.03, 0.15, vT.z); heath *= 1.0 - kc; moss = mix(moss, 0.7 * vT.w * smoothstep(0.42, 0.6, vn(p / 1.2 + vec2(33.0, 0.0))), kc); dens = mix(dens, 0.6, kc); }
+    pt = max(vT.y * mix(1.0, 0.62 + 0.38 * smoothstep(0.38, 0.62, vn(p * 1.9 + 4.0) * 0.6 + vn(p * 7.0) * 0.4), smoothstep(0.5, 0.9, vT.z)), steep);
+#endif
     float det = mix(vn(p * 0.9 + vec2(3.3, 1.1)), 0.5, smoothstep(60.0, 400.0, dist)), det2 = mix(vn(p * 3.1 + vec2(7.7, 2.9)), 0.5, smoothstep(12.0, 90.0, dist));
     vec3 mol = mix(uMolBase, uMolTip, 0.55), peat = vec3(0.022, 0.016, 0.012);
     vec3 alb = mix(peat * 1.6, mol, dens * 0.8 + 0.2 * det);
@@ -398,17 +465,36 @@ const terrainMat = mat(`varying vec3 vW; varying vec3 vNrm; void main(){ vec4 wp
       vec2 dn = mix(ln.rg, mn.rg, mk) * 2.0 - 1.0; float hgt = mix(ln.b, mn.b, mk);
       N = normalize(N - vec3(dn.x, 0.0, dn.y) * 1.5 * nearK); na *= mix(0.45, 1.12, hgt);
       ruf = mix(0.01, 0.16, max(uWet, bare * 0.7)); alb = mix(alb, na, nearK); }
+    float gao = mix(1.0, 1.0 - 0.72 * clamp(can, 0.0, 1.0), nearK);
+#ifdef CUT
+    if (pt > 0.01) {   // bare peat: brown and full of threads near the top, black and greasy below, marked by every stroke of the slane
+      float d = vT.z; vec2 ax = vec2(${CUTS[0].a[0].toFixed(5)}, ${CUTS[0].a[1].toFixed(5)}); if (steep > 0.5 && abs(dot(normalize(Ng.xz + 1e-5), ax)) > 0.7) ax = vec2(-ax.y, ax.x); float uu = dot(p, ax), nk = 1.0 - smoothstep(9.0, 26.0, dist), wob = vn(vec2(uu * 1.3, d * 3.0)) - 0.5;
+      float dd = d + wob * 0.16, bar = floor(d / ${BAR.toFixed(2)}), col0 = uu / 0.13 + 0.37 * bar + (vn(vec2(uu * 2.0, bar * 7.0)) - 0.5) * 0.5, ci = floor(col0), cf = fract(col0), r1 = hu(vec2(ci + 512.0, bar + 17.0)), r2 = hu(vec2(ci + 200.0, bar + 91.0));
+      float fib = vn(vec2(uu * 55.0, d * 7.0)), fin = vn(vec2(uu * 150.0, d * 24.0)), cr = vn(vec2(uu * 26.0 + 3.0, d * 34.0 + p.y * 9.0));
+      vec3 c = mix(vec3(0.074, 0.045, 0.024), vec3(0.036, 0.022, 0.013), smoothstep(0.1, 0.55, dd)); c = mix(c, vec3(0.0135, 0.0100, 0.0082), smoothstep(0.5, 1.05, dd));
+      float root = smoothstep(0.62, 0.8, vn(vec2(uu * 105.0 + vn(vec2(uu * 14.0, d * 22.0)) * 9.0, d * 26.0 + vn(vec2(uu * 19.0, d * 9.0)) * 5.0))) * (1.0 - smoothstep(0.04, 0.4, dd)); c = mix(c, vec3(0.135, 0.095, 0.054), root * 0.6);
+      float ragd = vn(vec2(uu * 7.0, d * 11.0)), groove = 1.0 - (1.0 - smoothstep(0.0, 0.10 + 0.16 * ragd, min(cf, 1.0 - cf))) * smoothstep(0.35, 0.75, vn(vec2(uu * 5.0, d * 2.6))), hb = fract((d + (ragd - 0.5) * 0.035) / ${BAR.toFixed(2)}), lip = 1.0 - (1.0 - smoothstep(0.0, 0.07, min(hb, 1.0 - hb))) * smoothstep(0.3, 0.7, vn(vec2(uu * 1.9, floor(d / ${BAR.toFixed(2)} + 0.5) * 5.0))); groove = mix(1.0, groove, smoothstep(0.0, 0.12, min(hb, 1.0 - hb)));
+      c *= (0.84 + 0.3 * r1) * (0.62 + 0.5 * fib + 0.28 * cr) * (0.8 + 0.4 * fin) * (0.8 + 0.4 * vn(vec2(uu * 3.1, d * 5.0))) * mix(1.0, mix(0.68, 1.0, groove) * mix(0.62, 1.0, lip), steep);
+      vec3 Nf = steep > 0.5 ? Ng : N; float fh = steep > 0.5 ? (groove * 0.007 + lip * 0.008 + fib * 0.004 + cr * 0.009 + ragd * 0.02 + fin * 0.0014) : (vn(p * 7.0) * 0.012 + vn(p * 27.0) * 0.004);
+      Nf = bumpN(Nf, wp, fh, nk); if (steep <= 0.5) c = mix(vec3(0.026, 0.018, 0.012), vec3(0.012, 0.009, 0.0075), smoothstep(0.3, 1.0, d)) * (0.6 + 0.8 * vn(p * 17.0)) * (0.8 + 0.4 * vn(p * 60.0));   // the trodden floor
+      N = normalize(mix(N, Nf, pt)); alb = mix(alb, c, pt); damp = pt * mix(0.15, 0.55, smoothstep(0.3, 1.1, d + cr * 0.3)) * (0.4 + 0.6 * smoothstep(0.35, 0.65, vn(p * 2.3 + d))); ruf = mix(ruf, 0.012 + 0.04 * damp, pt); }
+    gao *= mix(1.0, mix(0.86, 0.42, smoothstep(0.1, ${CUTS[0].D.toFixed(2)}, vT.z)), steep) * mix(1.0, 0.72, smoothstep(0.4, 1.1, vT.z) * (1.0 - steep));   // the cutting sees less of the sky
+#endif
     alb *= mix(1.0, 0.62, uWet);
     gSh = keyShadow(wp + N * 0.015, 2.2);
-    float gao = mix(1.0, 1.0 - 0.72 * clamp(can, 0.0, 1.0), nearK);
-    vec3 col = lightIt(alb, N, V, sh, 0.18, 0.0, ruf, gao);
+    vec3 col = lightIt(alb, N, V, sh, 0.18 * (1.0 - pt), 0.0, ruf, gao);
+    if (damp > 0.0) col += envC(reflect(-V, N), 0.36) * (0.03 + 0.55 * pow(1.0 - max(dot(N, V), 0.2), 5.0)) * damp * gao * uAmbK * mix(0.13, 0.3, steep);
     if (pool > 0.01) {   // bog pools: black peat water holding the sky, ruffled by the same gusts
       vec2 q = (p / 13.0 - uOff2) * 8.0; float e = 0.1;
       float h0 = vn(q) + 0.5 * vn(q * 2.0 + vec2(3.0, 1.0)), hx = vn(q + vec2(e, 0.0)) + 0.5 * vn((q + vec2(e, 0.0)) * 2.0 + vec2(3.0, 1.0)), hz = vn(q + vec2(0.0, e)) + 0.5 * vn((q + vec2(0.0, e)) * 2.0 + vec2(3.0, 1.0));
       float rn = vn(p * 4.0 + vec2(uT * 3.1, uT * 2.3)) + vn(p * 6.5 - vec2(uT * 2.7, uT * 3.9)) - 1.0;   // rain stipple
-      float amp = 0.008 + 0.045 * clamp(s / 12.0, 0.0, 1.2) * mix(0.3, 1.0, g);
+      float lee = 1.0;
+#ifdef CUT
+      lee = mix(1.0, 0.3, smoothstep(0.3, 1.0, vT.z));   // the bank keeps the wind off it
+#endif
+      float amp = 0.008 * lee + 0.045 * lee * clamp(s / 12.0, 0.0, 1.2) * mix(0.3, 1.0, g);
       vec3 Nw = normalize(vec3(-(hx - h0) / e * amp - rn * uWet * 0.25, 1.0, -(hz - h0) / e * amp - rn * uWet * 0.2));
-      { float fk = 1.0 - smoothstep(5.0, 22.0, dist), a2 = fk * 0.055 * clamp(s / 9.0, 0.05, 1.3) * mix(0.35, 1.3, g); if (fk > 0.0) {   // cat's paws: fine ripples running with the gust
+      { float fk = 1.0 - smoothstep(5.0, 22.0, dist), a2 = lee * fk * 0.055 * clamp(s / 9.0, 0.05, 1.3) * mix(0.35, 1.3, g); if (fk > 0.0) {   // cat's paws: fine ripples running with the gust
           vec2 wd = uWDir, wp2 = vec2(dot(p, wd), dot(p, vec2(-wd.y, wd.x)) * 0.55); vec2 q1 = wp2 * 5.5 - vec2(uT * 3.2, 0.0), q2 = wp2 * 12.0 - vec2(uT * 5.0, uT * 0.7); float d = 0.12;
           float a0 = vn(q1), b0 = vn(q2); vec2 gr = vec2(vn(q1 + vec2(d, 0.0)) - a0, vn(q1 + vec2(0.0, d)) - a0) / d + 0.6 * vec2(vn(q2 + vec2(d, 0.0)) - b0, vn(q2 + vec2(0.0, d)) - b0) / d;
           vec2 gw = gr.x * wd + gr.y * vec2(-wd.y, wd.x); Nw = normalize(Nw - vec3(gw.x, 0.0, gw.y) * a2 * 1.6); } }
@@ -417,7 +503,7 @@ const terrainMat = mat(`varying vec3 vW; varying vec3 vNrm; void main(){ vec4 wp
       vec3 w = mix(vec3(0.006, 0.004, 0.002) * (envC(vec3(0.0, 1.0, 0.0), 1.0) + 0.05), envC(R, 0.05) * 0.8, fr) + uSunCol * lit * pow(max(dot(Nw, normalize(uSunDir + V)), 0.0), 500.0) * 12.0 + uMoonCol * (pow(max(dot(Nw, normalize(uMoonDir + V)), 0.0), 500.0) * 14.0 + pow(max(dot(Nw, normalize(uMoonDir + V)), 0.0), 60.0) * 0.5);
       { float lo = 1.0 - smoothstep(0.02, 0.20, R.y + (vn(p * 2.3) - 0.5) * 0.06);   // the far bank and its grass stand upside down in the near edge of the water
         w = mix(w, mix(uMolBase, uMolTip, 0.35) * (envC(vec3(0.0, 1.0, 0.0), 1.0) * 0.4 + uSunCol * lit * 0.12) * fr * 1.6, lo * (1.0 - smoothstep(0.75, 1.0, pool) * 0.35)); }
-      w = w * mix(0.55, 1.0, gSh); float edge = smoothstep(0.0, 0.25, pool) * (1.0 - smoothstep(0.25, 0.6, pool));
+      w = w * mix(0.8, 1.0, gSh); float edge = smoothstep(0.0, 0.25, pool) * (1.0 - smoothstep(0.25, 0.6, pool));
       col = mix(col * (1.0 - 0.55 * edge), w, smoothstep(0.12, 0.42, pool)); }
     gl_FragColor = vec4(fogIt(col, wp, 1.0), 1.0); }`, {}, { side: THREE.DoubleSide });
 const terrain = new THREE.Mesh(terrainGeometry(), terrainMat); scene.add(terrain);
@@ -465,35 +551,36 @@ const bladeMat = mat(GL_NOISE + GL_FIELD + `
     gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0); }`,
   GL_NOISE + GL_LIGHT + `varying vec3 vW, vN, vSd; varying float vV, vBend, vShadow, vTyp, vR1, vR2, vS;
   void main(){
+    float kV = clamp(vV, 0.0, 1.0), kS = clamp(vS, -0.5, 0.5), kB = clamp(vBend, 0.0, 1.0);   // a sliver thinner than a pixel can read past its own ends
     vec3 V = normalize(uCam - vW), N = normalize(vN); float dist = length(uCam - vW), nr = 1.0 - smoothstep(4.0, 14.0, dist);
-    if (vTyp > 3.5 && vTyp < 4.5 && vV > 0.6 && nr > 0.0) { float q = vn(vec2(vV * 70.0 + vR1 * 50.0, vR2 * 90.0 + sign(vS) * 7.0)); if (abs(vS) * 2.0 > 0.25 + q * 1.1) discard; }
-    if (dot(N, V) < 0.0) N = -N; N = normalize(N + vSd * vS * 1.25);     // folded along the midrib
+    if (vTyp > 3.5 && vTyp < 4.5 && kV > 0.6 && nr > 0.0) { float q = vn(vec2(kV * 70.0 + vR1 * 50.0, vR2 * 90.0 + sign(kS) * 7.0)); if (abs(kS) * 2.0 > 0.25 + q * 1.1) discard; }
+    if (dot(N, V) < 0.0) N = -N; N = normalize(N + vSd * kS * 1.25);     // folded along the midrib
     vec3 alb; float trans = 1.4;
     if (vTyp < 0.5) {
-      alb = mix(uMolBase, uMolTip, smoothstep(0.05, 0.9, vV + (vR2 - 0.5) * 0.5));
+      alb = mix(uMolBase, uMolTip, smoothstep(0.05, 0.9, kV + (vR2 - 0.5) * 0.5));
       { float pa = vn(vW.xz / 6.5 + 11.0), pb = vn(vW.xz / 2.3 - 4.0);                                      // stands of russet, stands bleached grey
         alb *= mix(vec3(0.80, 0.64, 0.50), vec3(0.98, 1.06, 1.18), smoothstep(0.25, 0.75, pa * 0.65 + pb * 0.35)); }
       alb *= mix(vec3(0.42, 0.33, 0.25), vec3(1.2, 1.14, 1.05), vR1 * vR1 * 0.6 + vR1 * 0.4);                                  // each blade has aged differently
-      alb = mix(alb, vec3(0.075, 0.12, 0.03) * (0.7 + 0.8 * vV), step(1.0 - uGreen, fract(vR2 * 7.31)) * (0.85 - 0.5 * vV));   // the ones still green
-      alb = mix(alb, vec3(0.09, 0.05, 0.028), smoothstep(0.8, 1.0, vV) * step(0.45, fract(vR1 * 5.7)) * 0.7);   // burnt tips
-      alb *= 1.0 - 0.35 * nr * smoothstep(0.66, 0.8, vn(vec2(vV * 26.0 + vR1 * 40.0, vS * 2.0 + vR2 * 30.0)));       // weather spots
-      alb *= 1.0 + nr * (0.16 * sin(vS * 24.0) + 0.22 * (1.0 - smoothstep(0.0, 0.12, abs(vS)))); }         // veins, midrib
-    else if (vTyp < 1.5) { alb = mix(uHeath * 0.6, uHeathTip, smoothstep(0.35, 1.0, vV)) * (0.6 + 0.8 * vR1); alb *= 0.65 + 0.7 * vn(vec2(vV * 40.0 + vR2 * 60.0, vS * 5.0)); trans = 0.5; }
-    else if (vTyp < 2.5) { alb = mix(uSedge * 0.55, uSedge * 1.15, vV) * mix(vec3(0.65, 0.6, 0.5), vec3(1.2, 1.15, 1.0), vR1); }
+      alb = mix(alb, vec3(0.075, 0.12, 0.03) * (0.7 + 0.8 * kV), step(1.0 - uGreen, fract(vR2 * 7.31)) * (0.85 - 0.5 * kV));   // the ones still green
+      alb = mix(alb, vec3(0.09, 0.05, 0.028), smoothstep(0.8, 1.0, kV) * step(0.45, fract(vR1 * 5.7)) * 0.7);   // burnt tips
+      alb *= 1.0 - 0.35 * nr * smoothstep(0.66, 0.8, vn(vec2(kV * 26.0 + vR1 * 40.0, kS * 2.0 + vR2 * 30.0)));       // weather spots
+      alb *= 1.0 + nr * (0.16 * sin(kS * 24.0) + 0.22 * (1.0 - smoothstep(0.0, 0.12, abs(kS)))); }         // veins, midrib
+    else if (vTyp < 1.5) { alb = mix(uHeath * 0.6, uHeathTip, smoothstep(0.35, 1.0, kV)) * (0.6 + 0.8 * vR1); alb *= 0.65 + 0.7 * vn(vec2(kV * 40.0 + vR2 * 60.0, kS * 5.0)); trans = 0.5; }
+    else if (vTyp < 2.5) { alb = mix(uSedge * 0.55, uSedge * 1.15, kV) * mix(vec3(0.65, 0.6, 0.5), vec3(1.2, 1.15, 1.0), vR1); }
     else if (vTyp < 3.5) { alb = vec3(0.085, 0.062, 0.042) * (0.7 + 0.6 * vR1); trans = 0.0; }   // rhododendron bark
-    else if (vTyp < 4.5) { alb = mix(uMolTip * 0.8, mix(uMolTip * 0.35, vec3(0.06, 0.03, 0.045), 0.5), smoothstep(0.56, 0.7, vV)) * (0.7 + 0.6 * vR1); }   // stems and seed heads
+    else if (vTyp < 4.5) { alb = mix(uMolTip * 0.8, mix(uMolTip * 0.35, vec3(0.06, 0.03, 0.045), 0.5), smoothstep(0.56, 0.7, kV)) * (0.7 + 0.6 * vR1); }   // stems and seed heads
     else { alb = mix(vec3(0.10, 0.07, 0.04), uMolTip * 0.75, vR1) * (0.55 + 0.6 * vR2); trans = 0.3; }   // last year's, fallen
-    alb *= 1.0 + vBend * 0.25 * (0.4 + vV);          // bent grass shows its paler side: the gust sheen
+    alb *= 1.0 + kB * 0.25 * (0.4 + kV);          // bent grass shows its paler side: the gust sheen
     alb *= mix(1.0, 0.68, uWet);
-    float ao = mix(0.16, 1.0, smoothstep(0.0, 0.8, vV)); if (vTyp > 4.5) ao = 0.5;
+    float ao = mix(0.16, 1.0, smoothstep(0.0, 0.8, kV)); if (vTyp > 4.5) ao = 0.5;
     gSh = keyShadow(vW + N * 0.012, 1.8);
-    vec3 col = lightIt(alb, N, V, vShadow, 0.22, trans * (0.35 + 0.65 * vV), (0.05 + 0.22 * uWet) * vV, ao);
+    vec3 col = lightIt(alb, N, V, vShadow, 0.22, trans * (0.35 + 0.65 * kV), (0.05 + 0.22 * uWet) * kV, ao);
     gl_FragColor = vec4(fogIt(col, vW, 1.0), 1.0); }`, {}, { side: THREE.DoubleSide });
 const BLADES = { n: 0, meshes: [] };
 function buildBlades() {
   const R1 = 30, R2 = QUAL > 0 ? 120 : 80, SECT = 16, D = QUAL > 1 ? 1 : QUAL > 0 ? 0.6 : 0.35, rnd = mulberry(SEED + 101);
   U.uR2.value = R2; U.uFade0.value = R2 - 25; U.uFade1.value = R2 - 2;
-  const geo = [bladeGeometry(6), bladeGeometry(4)];
+  const geo = [bladeGeometry(8), bladeGeometry(4)];
   for (let ring = 0; ring < 2; ring++) {
     const bins = Array.from({ length: SECT }, () => ({ pos: [], shape: [], par: [], min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9] }));
     const cs = ring ? 1.15 : 0.72, rin = ring ? R1 : 0, rout = ring ? R2 : R1;
@@ -506,16 +593,16 @@ function buildBlades() {
       else if (u < v.heath + v.moss * 0.8 || rnd() > v.dens) { type = 2; n = 5 + rnd() * 6; crad = 0.28; h0 = 0.1; h1 = 0.32; w = 0.007; stiff = 1.6; th0 = 0.2 + rnd() * 0.5; }
       else { type = 0; n = 26 + rnd() * 30; crad = 0.12 + rnd() * 0.2; h0 = 0.26 + 0.2 * v.dens; h1 = 0.6 + 0.42 * v.dens; w = 0.0062 + rnd() * 0.0045; stiff = 0.8 + rnd() * 0.5; th0 = 0.5 + rnd() * 0.8; }
       n = Math.round(n * D * (ring ? lerp(0.85, 0.2, sstep(28, 62, r)) : 1)); if (ring) w *= lerp(1.2, 2.6, sstep(28, 62, r));
-      if (!ring) canSplat(cx, cz, crad + (type === 0 ? 0.45 : 0.25), type === 0 ? 0.85 : type === 1 ? 0.6 : 0.25);
-      if (!ring && type === 0 && n > 40 && r < 24) TUSS.push([cx, cz, h1]);
-      const put = (bx, bz, hh, ww, yaw, th, st, ty) => { B.pos.push(bx, groundH(bx, bz) - 0.02, bz, rnd()); B.shape.push(hh, ww, yaw, th); B.par.push(st, ty, rnd(), rnd()); };
+      if (!ring && treadAt(cx, cz) > 0.25) canSplat(cx, cz, crad + (type === 0 ? 0.45 : 0.25), type === 0 ? 0.85 : type === 1 ? 0.6 : 0.25);
+      if (!ring && type === 0 && n > 40 && r < 24 && treadAt(cx, cz) > 0.9 && !cutHere(cx, cz)) TUSS.push([cx, cz, h1]);
+      const put = (bx, bz, hh, ww, yaw, th, st, ty) => { const G = treadAt(bx, bz); if (G <= 0) return; hh *= G; B.pos.push(bx, groundH(bx, bz) - 0.02, bz, rnd()); B.shape.push(hh, ww, yaw, th); B.par.push(st, ty, rnd(), rnd()); };
       if (type === 0 && rnd() < (ring ? 0.3 : 0.62)) { const m = 1 + Math.floor(rnd() * (ring ? 2 : 5)); for (let k = 0; k < m; k++) { const a = rnd() * TAU, q = rnd() * crad; put(cx + Math.cos(a) * q, cz + Math.sin(a) * q, h1 * (1.02 + rnd() * 0.42), ring ? 0.007 : 0.0045, rnd() * TAU, 0.08 + rnd() * 0.3, 1.0 + rnd() * 0.5, 4); } }
       if (!ring) { const m = Math.round((7 + rnd() * 7) * D); for (let k = 0; k < m; k++) { const bx = gx + rnd() * cs, bz = gz + rnd() * cs; if (veg(bx, bz).pool > 0.1) continue; put(bx, bz, 0.16 + rnd() * 0.34, 0.005 + rnd() * 0.004, rnd() * TAU, 1.9 + rnd() * 0.5, 9, 5); } }
-      if (!ring) { const nf = Math.round((5 + rnd() * 6) * D); for (let k = 0; k < nf; k++) { const bx = gx + rnd() * cs, bz = gz + rnd() * cs; if (veg(bx, bz).pool > 0.12) continue; const gy = groundH(bx, bz);
-        B.pos.push(bx, gy - 0.02, bz, rnd()); B.shape.push(0.08 + rnd() * 0.2, 0.006, rnd() * TAU, 0.3 + rnd() * 0.6); B.par.push(1.8, 2, rnd(), rnd()); } }
+      if (!ring) { const nf = Math.round((5 + rnd() * 6) * D); for (let k = 0; k < nf; k++) { const bx = gx + rnd() * cs, bz = gz + rnd() * cs; if (veg(bx, bz).pool > 0.12) continue; const gy = groundH(bx, bz), G = treadAt(bx, bz); if (G <= 0) continue;
+        B.pos.push(bx, gy - 0.02, bz, rnd()); B.shape.push((0.08 + rnd() * 0.2) * G, 0.006, rnd() * TAU, 0.3 + rnd() * 0.6); B.par.push(1.8, 2, rnd(), rnd()); } }
       for (let k = 0; k < n; k++) {
         const a = rnd() * TAU, rr = Math.sqrt(rnd()) * crad, bx = cx + Math.cos(a) * rr, bz = cz + Math.sin(a) * rr;
-        const outA = a + (rnd() - 0.5) * 0.9, yaw = outA - Math.PI / 2, gy = groundH(bx, bz), hh = lerp(h0, h1, rnd());
+        const outA = a + (rnd() - 0.5) * 0.9, yaw = outA - Math.PI / 2, gy = groundH(bx, bz), G = treadAt(bx, bz), hh = lerp(h0, h1, rnd()) * G; if (G <= 0) continue;
         B.pos.push(bx, gy - 0.02, bz, rnd()); B.shape.push(hh, w * (0.7 + 0.6 * rnd()), yaw, th0 * (rr / crad * 0.7 + 0.3)); B.par.push(stiff, type, rnd(), rnd());
         const P = [bx, gy, bz]; for (let q = 0; q < 3; q++) { B.min[q] = Math.min(B.min[q], P[q]); B.max[q] = Math.max(B.max[q], P[q]); } }
     }
@@ -529,7 +616,109 @@ function buildBlades() {
 /* ================= the key light's shadow: every near blade, leaf and stone drawn once from the sun (or the moon) ================= */
 const SHD = { S: QUAL > 1 ? 2048 : 1024, scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 140), every: 1, n: 0, m: new Map() };
 SHD.rt = new THREE.WebGLRenderTarget(SHD.S, SHD.S, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); SHD.rt.depthTexture = new THREE.DepthTexture(SHD.S, SHD.S, THREE.UnsignedIntType); U.uSh.value = SHD.rt.depthTexture; U.uShTx.value = 1 / SHD.S;
-function castShadow(mesh) { if (QUAL < 1) return; let dm = SHD.m.get(mesh.material); if (!dm) { dm = new THREE.ShaderMaterial({ uniforms: mesh.material.uniforms, vertexShader: mesh.material.vertexShader, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }', side: THREE.DoubleSide, colorWrite: false }); SHD.m.set(mesh.material, dm); } SHD.scene.add(new THREE.Mesh(mesh.geometry, dm)); }
+function castShadow(mesh) { if (QUAL < 1) return; let dm = SHD.m.get(mesh.material); if (!dm) { dm = new THREE.ShaderMaterial({ defines: Object.assign({}, mesh.material.defines), uniforms: mesh.material.uniforms, vertexShader: mesh.material.vertexShader, fragmentShader: 'void main(){ gl_FragColor = vec4(1.0); }', side: THREE.DoubleSide, colorWrite: false }); SHD.m.set(mesh.material, dm); } const q = new THREE.Mesh(mesh.geometry, dm); SHD.scene.add(q); return q; }
+/* ================= the channels, drawn =================
+   The bog's own mesh is too coarse for a sheer face, so each cut gets a fine patch laid along its bank, with its edges doubled where the slane went down. */
+function cutGeometry(c) {
+  const us = [], ws = [], e = 0.004, dbl = c.fresh ? [c.ledge, c.L - 1.1, c.L - 0.55, c.L] : [], du = c.fresh ? 0.065 : 0.13;
+  for (let u = -c.L - 0.65; u <= c.L + 0.66; u += du) if (dbl.every(q => Math.abs(q - u) > 0.03)) us.push(u); for (const q of dbl) us.push(q - e, q + e); us.sort((a, b) => a - b);
+  for (let w = -c.W - 1.15; w <= c.w1 - 0.04; w += w > -1.4 ? 0.075 : 0.13) if (!c.fresh || [0, 0.45].every(q => Math.abs(q - w) > 0.045)) ws.push(w); if (c.fresh) for (const q of [0, 0.45]) ws.push(q - 0.03, q - e, q + e, q + 0.03); ws.sort((a, b) => a - b);
+  const nu = us.length, nw = ws.length, pos = [], at = [], idx = [];
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nw; j++) { const u = us[i], w = ws[j], lp = lipOf(c, u), [x, z] = cutXZ(c, u, w + lp), N = natH(x, z), o = cutAt(c, u, w, x, z, N), rim = i === 0 || j === 0 || i === nu - 1 || j === nw - 1;
+    pos.push(x, o.h - (rim ? 0.12 : 0), z); at.push(o.water, o.peat, o.d, o.grow); }
+  for (let i = 0; i < nu - 1; i++) for (let j = 0; j < nw - 1; j++) { const a = i * nw + j, b = a + 1, k = a + nw, d = k + 1; idx.push(a, b, k, b, d, k); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 4)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g; }
+const cutMat = terrainMat.clone(); cutMat.uniforms = terrainMat.uniforms; cutMat.defines = Object.assign({}, terrainMat.defines, { CUT: 1 }); cutMat.side = THREE.DoubleSide;
+const cutMeshes = CUTS.map(c => { const m = new THREE.Mesh(cutGeometry(c), cutMat); scene.add(m); return m; });
+
+/* ================= the turf: cut, spread, footed, footed again, clamped, stacked =================
+   Every sod is its own object, 0.44 m long and 0.13 m square when cut, wet and near black; drying takes it to about two thirds of that each way,
+   paler, bent and cracked. All of them stand on the ground they are drawn on, shade it and keep the grass from growing through. */
+const PHASES = { spread: [], foot: [], refoot: [], clamp: [], stack: [], left: [] }, FEET = { foot: [], refoot: [], clamp: [], stack: null };
+const trnd = mulberry(SEED + 733), tr = (a, b) => a + (b - a) * trnd(), Y = V3(0, 1, 0), tM = new THREE.Matrix4();
+const sodSize = dry => [0.44 * lerp(1, 0.72, dry) * tr(0.88, 1.1), 0.125 * lerp(1, 0.7, dry) * tr(0.9, 1.12), 0.13 * lerp(1, 0.7, dry) * tr(0.9, 1.12)];
+// X runs along the sod. up is roughly where its top looks
+function sod(list, p, X, up, dry, o = {}) { const x = X.clone().normalize(), z = V3().crossVectors(x, up).normalize(), y = V3().crossVectors(z, x); tM.makeBasis(x, y, z); const q = new THREE.Quaternion().setFromRotationMatrix(tM), s = o.size || sodSize(dry);
+  list.push({ p, q, s, dry, seed: trnd() * 97, tone: o.tone ?? trnd(), kind: o.kind || 0, gy: o.gy ?? groundH(p.x, p.z), v: trnd() * 3 | 0 }); return s; }
+const dirOf = a => V3(Math.cos(a), 0, Math.sin(a));
+function lay(list, x, z, yaw, dry, lift = 0) { const s = sodSize(dry), d = dirOf(yaw), h = s[0] * 0.42, y0 = groundH(x - d.x * h, z - d.z * h), y1 = groundH(x + d.x * h, z + d.z * h), y = Math.max((y0 + y1) / 2, groundH(x, z)); d.y = (y1 - y0) / (2 * h); const up = V3(tr(-0.16, 0.16), 1, tr(-0.16, 0.16));
+  sod(list, V3(x, y + s[1] * 0.4 + lift, z), d, up, dry, { size: s, gy: y }); if (!lift) { for (const k of [-0.75, -0.25, 0.25, 0.75]) occSet(x + d.x * h * k, z + d.z * h * k, 0.06); canSplat(x, z, 0.26, 0.22); } }
+// a footing: sods on end, leaning in on each other, one or two laid across the top to steady them
+function footing(list, x, z, n, dry, crown, r) { const a0 = trnd() * TAU, g = groundH(x, z); let top = 0;
+  for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU + tr(-0.2, 0.2), s = sodSize(dry).map((v, k) => k ? v * (k === 1 ? 0.78 : 0.88) : v * tr(0.94, 1.14)), th = Math.asin(clamp((r - 0.01) / s[0], 0.15, 0.8)) * tr(0.86, 1.04), out = dirOf(a), bx = x + out.x * r, bz = z + out.z * r, gy = groundH(bx, bz), d = V3(-out.x * Math.sin(th), Math.cos(th), -out.z * Math.sin(th)), side = dirOf(a + Math.PI / 2).multiplyScalar(tr(-0.16, 0.16)); d.add(side).normalize(); out.addScaledVector(dirOf(a + Math.PI / 2), tr(-0.45, 0.45));
+    sod(list, V3(bx, gy - 0.015, bz).addScaledVector(d, s[0] / 2), d, out, dry, { size: s, gy: g }); top = Math.max(top, gy + s[0] * Math.cos(th)); occSet(bx, bz, 0.07); }
+  for (let i = 0; i < crown; i++) { const s = sodSize(dry), d = dirOf(a0 + i * 1.5 + tr(-0.3, 0.3)); d.y = tr(-0.12, 0.12); sod(list, V3(x + tr(-0.03, 0.03), top + s[1] * (0.22 + 0.85 * i), z + tr(-0.03, 0.03)), d, Y, dry, { size: s, gy: g }); }
+  occSet(x, z, r * 0.8); canSplat(x, z, r + 0.16, 0.7); return top - g; }
+// a built heap: courses of sods laid with their ends out round a core. prof(h) gives how far the wall has come in at that height
+function heap(list, x, z, yaw, A, B, H, dry, prof, loose) { const e = dirOf(yaw), f = dirOf(yaw + Math.PI / 2), g = Math.min(...Array.from({ length: 16 }, (_, i) => groundH(x + (e.x * A * Math.cos(i * 0.3927) + f.x * B * Math.sin(i * 0.3927)) * 1.05, z + (e.z * A * Math.cos(i * 0.3927) + f.z * B * Math.sin(i * 0.3927)) * 1.05))) - 0.05, pw = 2.8, rad = a => Math.pow(Math.pow(Math.abs(Math.cos(a)), pw) + Math.pow(Math.abs(Math.sin(a)), pw), -1 / pw), P = (a, k, y) => V3(x, g + y, z).addScaledVector(e, Math.cos(a) * rad(a) * (A * k)).addScaledVector(f, Math.sin(a) * rad(a) * (B * k));
+  let y = 0.03; while (y < H) { const k = prof(y / H), dy = 0.088; let a = trnd() * TAU, end = a + TAU; if (k <= 0.05) break;
+    while (a < end) { const p = P(a, k, y), q = P(a + 0.02, k, y), t = q.clone().sub(p).normalize(), out = V3(t.z, 0, -t.x); if (out.dot(p.clone().sub(V3(x, p.y, z))) < 0) out.negate(); const s = sodSize(dry), st = trnd() < loose; const d = st ? t.clone() : out.clone(); d.addScaledVector(t, tr(-0.12, 0.12) * (1 + 3 * loose)); d.y = tr(-0.1, 0.04) - 0.03;
+      sod(list, p.clone().addScaledVector(out, (st ? -s[2] : -s[0]) * 0.5 + tr(-0.02, 0.025)).add(V3(0, tr(-0.012, 0.012), 0)), d, Y, dry, { size: s, gy: g }); a += ((st ? s[0] : s[2]) + 0.006) / Math.max(0.05, q.distanceTo(p) / 0.02); }
+    y += dy; }
+  for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const X = i / 5, Zz = j / 5; if (X * X + Zz * Zz > 1) continue; occSet(x + e.x * X * A * 1.05 + f.x * Zz * B * 1.05, z + e.z * X * A * 1.05 + f.z * Zz * B * 1.05, 0.2); }
+  for (let i = -3; i <= 3; i++) canSplat(x + e.x * A * i / 3, z + e.z * A * i / 3, B + 0.12, 0.6); return { g, P }; }
+(() => { const at = (u, w) => cutXZ(TB, u, w), ax = Math.atan2(TB.a[1], TB.a[0]), ac = ax + Math.PI / 2;
+  // 1 spread: thrown up from the slane and laid out singly in rows. Those nearest the working end are this morning's
+  for (let w = 0.95, r = 0; w < 6.6; w += 0.6, r++) for (let u = 3.3; u < TB.L - 0.3; u += tr(0.18, 0.31)) { if (w < 1.3 && u < 3.6) continue; const [x, z] = at(u + tr(-0.02, 0.02), w + 0.14 * Math.sin(u * 0.8 + r) + tr(-0.07, 0.07)); if (trnd() < 0.05) continue; const age = clamp((TB.L - u) / 7.2, 0, 1) * 0.42 + tr(-0.05, 0.06); lay(PHASES.spread, x, z, ac + tr(-0.26, 0.26) + (trnd() < 0.08 ? tr(-1.1, 1.1) : 0), clamp(age, 0, 1)); }
+  // 2 footed: five to seven on end and one across the top
+  for (let w = 1.25; w < 6.9; w += 0.98) for (let u = -3.1; u < 2.7; u += 0.98) { if (trnd() < 0.06) continue; const [x, z] = at(u + tr(-0.27, 0.27), w + tr(-0.25, 0.25)), h = footing(PHASES.foot, x, z, 5 + (trnd() * 3 | 0), tr(0.42, 0.62), trnd() < 0.85 ? 1 : 2, tr(0.175, 0.2)); FEET.foot.push([x, z, h]); }
+  // 3 footed again: turned, two or three footings made into one, more air through it
+  for (let w = 1.4; w < 4.9; w += 1.35) for (let u = -9.2; u < -4.0; u += 1.3) { const [x, z] = at(u + tr(-0.34, 0.34), w + tr(-0.3, 0.3)), d = tr(0.66, 0.84); footing(PHASES.refoot, x, z, 5, d, 0, 0.13); const h = footing(PHASES.refoot, x, z, 7 + (trnd() * 3 | 0), d, 2 + (trnd() * 2 | 0), 0.235); FEET.refoot.push([x, z, h]); }
+  // 4 clamped: a dúchán, small heaps the wind still gets through
+  for (const [u, w] of [[-8.6, 6.8], [-6.2, 7.1], [-3.7, 7.6]]) { const [x, z] = at(u, w), A = tr(0.62, 0.78), H = tr(0.72, 0.86); const h = heap(PHASES.clamp, x, z, ax + tr(-0.3, 0.3), A, A * 0.78, H, tr(0.85, 0.95), k => Math.sqrt(Math.max(0, 1 - k * k * 0.97)) * (1 - 0.1 * k), 0.35); core(PHASES.clamp, x, z, h.g, ax, A * 0.84, H * 0.9, A * 0.64, 0); for (let i = 0; i < 7; i++) { const a = trnd() * TAU, r = A + tr(0.15, 0.5); lay(PHASES.clamp, x + Math.cos(a) * r, z + Math.sin(a) * r, trnd() * TAU, 0.9); } FEET.clamp.push([x, z, H]); }
+  // 5 the stack by the path: ends out, walls battered in, roped rushes over it against the rain, stones to hold the ropes
+  { const [x, z] = at(2.2, 11.4), yaw = ax + 0.08, A = 2.15, B = 0.86, H = 1.18, L = PHASES.stack, h = heap(L, x, z, yaw, A, B, H, 0.95, k => 1 - 0.13 * k, 0.05), e = dirOf(yaw), f = dirOf(yaw + Math.PI / 2), g = h.g; core(L, x, z, g, yaw, A * 0.86, H * 1.0, B * 0.8, 0, true);
+    const dome = (s, a) => h.P(a, 0.93 * s, H - 0.03 + 0.5 * Math.pow(Math.max(0, 1 - Math.pow(Math.min(s, 1), 2.1)), 0.75) - 0.5 * Math.max(0, s - 1));
+    L.dome = dome; const grid = [], id = [], Na = 72, Ns = 14; for (let i = 0; i <= Ns; i++) for (let j = 0; j <= Na; j++) { const s = 1.07 * i / Ns, p = dome(s, j / Na * TAU); p.y += 0.02 * (vn(j * 0.7, i * 0.9) - 0.5); grid.push(p.x, p.y, p.z); } for (let i = 0; i < Ns; i++) for (let j = 0; j < Na; j++) { const q = i * (Na + 1) + j; id.push(q, q + 1, q + Na + 1, q + 1, q + Na + 2, q + Na + 1); }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(grid, 3)); G.setIndex(id); G.computeVertexNormals(); L.shell = G;
+    for (let i = 0; i < 7000; i++) { const s = Math.pow(trnd(), 0.62) * 1.02, a = trnd() * TAU, p = dome(s, a), q = dome(s + 0.03, a), d = q.clone().sub(p).normalize(), t = dome(s, a + 0.02).sub(p).normalize(), up = V3().crossVectors(t, d); if (up.y < 0) up.negate(); d.addScaledVector(t, tr(-0.22, 0.22)).addScaledVector(up, tr(-0.02, 0.07)); sod(L, p.addScaledVector(up, tr(0.004, 0.035)), d, up, 1, { size: [tr(0.28, 0.6), 0.004, tr(0.004, 0.0075)], kind: 1, gy: g }); }
+    const rope = pts => { for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], d = b.clone().sub(a), l = d.length(); if (l < 1e-3) continue; sod(L, a.clone().add(b).multiplyScalar(0.5), d, Math.abs(d.y) / l > 0.9 ? e : Y, 1, { size: [l * 1.12, 0.017, 0.017], kind: 2, gy: g }); } };
+    const over = (cx) => { const pts = [], vm = Math.pow(Math.pow(0.985, 2.8) - Math.pow(Math.abs(cx), 2.8), 1 / 2.8); for (let i = -14; i <= 14; i++) { const v = i / 14 * vm * B, X = cx * A, r = Math.pow(Math.pow(Math.abs(cx), 2.8) + Math.pow(Math.abs(v / B), 2.8), 1 / 2.8), a = Math.atan2(Math.sign(v) * Math.abs(v / B), cx), P = dome(r / 0.93, a); pts.push(P.add(V3(0, 0.035, 0))); } return pts; };
+    for (const cx of [-0.82, -0.5, -0.17, 0.17, 0.5, 0.82]) { const pts = over(cx); rope(pts); for (const q of [pts[0], pts[pts.length - 1]]) { const o = q.clone().sub(V3(x, q.y, z)); o.addScaledVector(e, -o.dot(e)).normalize(); const st = q.clone().addScaledVector(o, 0.03); st.y -= tr(0.16, 0.24); rope([q, st]); sod(L, st.clone().add(V3(0, -0.05, 0)), dirOf(trnd() * TAU), Y, 1, { size: [tr(0.14, 0.2), tr(0.09, 0.12), tr(0.1, 0.14)], kind: 3, gy: g }); } }
+    for (const cy of [-0.55, 0, 0.55]) { const pts = [], um = Math.pow(Math.pow(0.985, 2.8) - Math.pow(Math.abs(cy), 2.8), 1 / 2.8); for (let i = -20; i <= 20; i++) { const cx = i / 20 * um, r = Math.pow(Math.pow(Math.abs(cx), 2.8) + Math.pow(Math.abs(cy), 2.8), 1 / 2.8); pts.push(dome(r / 0.93, Math.atan2(cy, cx)).add(V3(0, 0.035, 0))); } rope(pts); }
+    for (let i = 0; i < 16; i++) { const a = trnd() * TAU, p = h.P(a, 1.0 + tr(0.12, 0.35), 0); lay(L, p.x, p.z, trnd() * TAU, 0.95); } FEET.stack = [x, z, H + 0.5, yaw]; }
+  // left behind: last year's footings that were never brought home, slumped at the edge of the ground
+  for (const [u, w] of [[-10.4, 3.2], [-10.9, 4.4]]) { const [x, z] = at(u, w); footing(PHASES.left, x, z, 4, 0.8, 0, 0.17); for (let i = 0; i < 4; i++) lay(PHASES.left, x + tr(-0.5, 0.5), z + tr(-0.5, 0.5), trnd() * TAU, 0.8); }
+})();
+function core(list, x, z, g, yaw, a, h, b, tone, box) { (list.cores ||= []).push({ x, z, g, yaw, a, h, b, box }); }
+/* one sod: a rough block with its edges knocked off, sagging a little. Three of them, turned and scaled */
+function sodGeometry(k) { const g = new THREE.BoxGeometry(1, 1, 1, 9, 3, 3), P = g.attributes.position, s = 31 * k + 5; for (let i = 0; i < P.count; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const r = Math.hypot(y, z) || 1, m = Math.max(Math.abs(y), Math.abs(z)), rk = lerp(1, m / r * 1.1, 0.24); y *= rk; z *= rk; const ed = sstep(0.36, 0.5, Math.abs(x)); y *= 1 - 0.14 * ed; z *= 1 - 0.14 * ed;
+    const nx = vn(x * 4 + s, y * 3 + z * 2 + s) - 0.5, ny = vn(x * 5 + s + 9, z * 3 + 4) - 0.5, nz = vn(x * 5 + s + 20, y * 3 + 7) - 0.5; P.setXYZ(i, x + 0.05 * nx, y * (1 + 0.3 * ny) + 0.10 * (0.25 - x * x) * (k - 1) + 0.06 * ny, z * (1 + 0.3 * nz) + 0.07 * nz + 0.08 * (k - 1) * x * x); }
+  g.deleteAttribute('uv'); const h = new Map(), ky = i => [P.getX(i), P.getY(i), P.getZ(i)].map(v => v.toFixed(4)).join(); g.computeVertexNormals(); const N = g.attributes.normal; for (let i = 0; i < P.count; i++) { const o = h.get(ky(i)) || [0, 0, 0]; o[0] += N.getX(i); o[1] += N.getY(i); o[2] += N.getZ(i); h.set(ky(i), o); } for (let i = 0; i < P.count; i++) { const o = h.get(ky(i)), l = Math.hypot(...o) || 1; N.setXYZ(i, o[0] / l, o[1] / l, o[2] / l); } return g; }
+const sodMat = mat(`attribute vec4 iA, iQ, iS, iK; varying vec3 vW, vNrm, vL; varying vec4 vK; varying float vUp;
+  vec3 qr(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+  void main(){ vec3 wp = iA.xyz + qr(iQ, position * iS.xyz); vW = wp; vNrm = qr(iQ, normalize(normal / iS.xyz)); vL = position * iS.xyz; vK = vec4(iS.w, iA.w, iK.x, iK.y); vUp = wp.y - iK.z; gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0); }`,
+  GL_NOISE + GL_FIELD + GL_LIGHT + `varying vec3 vW, vNrm, vL; varying vec4 vK; varying float vUp;
+  void main(){ vec3 V = normalize(uCam - vW), N = normalize(vNrm); vec2 p = vW.xz; float dist = length(uCam - vW), nr = 1.0 - smoothstep(6.0, 20.0, dist);
+    float sh = fieldAt(p).b, dry = vK.x, sd = vK.y, tone = vK.z, damp, sp; vec3 alb;
+    if (vK.w < 0.5) { vec3 L = vL + sd;
+      float fib = vn(vec2(L.x * 34.0 + sd * 3.0 + vn(L.xz * 21.0) * 2.0, (L.y * 1.1 + L.z) * 95.0)), cr = vn(vec2(L.x * 74.0 + L.y * 60.0, L.z * 81.0 + L.y * 47.0)), gn = vn(vec2(L.x * 190.0 + L.y * 130.0, L.z * 210.0 - L.y * 90.0)), big = vn(vec2(L.x * 9.0 + L.z * 14.0, L.y * 17.0 + sd));
+      float ck = abs(vn(vec2(L.x * 13.0 + L.y * 9.0, L.z * 15.0 + L.y * 11.0 + 5.0)) * 2.0 - 1.0), crack = (1.0 - smoothstep(0.0, 0.06, ck)) * smoothstep(0.35, 0.8, dry) * smoothstep(0.4, 0.6, big);
+      N = bumpN(N, vW, (fib * 0.0028 + cr * 0.0062 + gn * 0.0016 + big * 0.010) * mix(0.6, 1.0, dry) - crack * 0.007, nr);
+      vec3 wetC = mix(vec3(0.040, 0.025, 0.015), vec3(0.013, 0.010, 0.0085), tone), dryC = mix(vec3(0.078, 0.050, 0.030), vec3(0.032, 0.025, 0.020), tone);
+      alb = mix(wetC, dryC, smoothstep(0.02, 0.85, dry)) * (0.5 + 0.28 * fib + 0.45 * cr + 0.3 * gn) * (0.72 + 0.56 * big); alb = mix(alb, vec3(0.12, 0.083, 0.048), smoothstep(0.8, 0.93, fib) * (1.0 - tone) * 0.55);   // pale threads of old sedge
+      alb *= 1.0 - 0.65 * crack; damp = max((1.0 - smoothstep(0.0, 0.4, dry)) * 0.75, uWet * 0.35); sp = 0.012 + 0.12 * damp; }
+    else if (vK.w < 1.5) { float r = fract(sd * 7.3); alb = mix(vec3(0.17, 0.125, 0.066), vec3(0.095, 0.082, 0.056), r) * (0.6 + 0.7 * tone) * (0.8 + 0.4 * vn(vec2(vL.x * 30.0, sd))); damp = uWet * 0.4; sp = 0.03; }   // rushes, a winter out of the ground
+    else if (vK.w < 2.5) { alb = vec3(0.075, 0.058, 0.038) * (0.65 + 0.5 * step(0.5, fract(vL.x * 42.0 + (vL.y + vL.z) * 30.0))); damp = uWet * 0.3; sp = 0.0; }
+    else { float gr = vn(vL.xz * 90.0 + vL.y * 70.0 + sd), fi = vn(vL.xy * 260.0 + sd); N = bumpN(N, vW, gr * 0.008 + fi * 0.002, nr); alb = vec3(0.078, 0.069, 0.055) * (0.5 + 0.6 * gr) * (0.8 + 0.4 * fi); damp = uWet * 0.5; sp = 0.04; }
+    alb *= mix(1.0, 0.6, uWet * dry); gSh = keyShadow(vW + N * 0.016, 2.0);
+    float ao = mix(0.4, 1.0, smoothstep(-0.02, 0.3, vUp)) * (0.72 + 0.28 * smoothstep(-0.7, 0.4, N.y));
+    vec3 col = lightIt(alb, N, V, sh, 0.06, 0.0, sp, ao); float fr = 0.03 + 0.3 * pow(1.0 - max(dot(N, V), 0.25), 5.0); col += envC(reflect(-V, N), 0.42) * fr * damp * ao * uAmbK * 0.6;
+    gl_FragColor = vec4(fogIt(col, vW, 1.0), 1.0); }`, {}, { side: THREE.DoubleSide });
+const TURF = { mesh: {}, sods: 0, mode: Q.get('turf') === 'season' ? 'season' : 'all' };
+(() => { const geo = [0, 1, 2].map(sodGeometry), thin = new THREE.BoxGeometry(1, 1, 1, 2, 1, 1), stone = new THREE.IcosahedronGeometry(0.56, 3); { const P = stone.attributes.position; for (let i = 0; i < P.count; i++) { const k = 1 + 0.3 * (vn(P.getX(i) * 3 + 5, P.getY(i) * 3 + P.getZ(i) * 2) - 0.5); P.setXYZ(i, P.getX(i) * k, P.getY(i) * k, P.getZ(i) * k); } stone.computeVertexNormals(); }
+  const add = (ph, base, L) => { if (!L.length) return; const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('normal', base.attributes.normal); const F = n => new Float32Array(L.length * n), A = F(4), B = F(4), C = F(4), D = F(4), lo = V3(1e9, 1e9, 1e9), hi = V3(-1e9, -1e9, -1e9);
+    L.forEach((s, i) => { A.set([s.p.x, s.p.y, s.p.z, s.seed], i * 4); B.set([s.q.x, s.q.y, s.q.z, s.q.w], i * 4); C.set([...s.s, s.dry], i * 4); D.set([s.tone, s.kind, s.gy, 0], i * 4); lo.min(s.p); hi.max(s.p); }); g.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iQ', new THREE.InstancedBufferAttribute(B, 4)); g.setAttribute('iS', new THREE.InstancedBufferAttribute(C, 4)); g.setAttribute('iK', new THREE.InstancedBufferAttribute(D, 4)); g.instanceCount = L.length;
+    g.boundingSphere = new THREE.Sphere(lo.clone().add(hi).multiplyScalar(0.5), lo.distanceTo(hi) / 2 + 3); const m = new THREE.Mesh(g, sodMat); scene.add(m); (TURF.mesh[ph] ||= []).push(m, castShadow(m)); TURF.sods += L[0].kind ? 0 : L.length; };
+  const one = (g, q) => [{ p: V3(q.x, q.g, q.z), q: new THREE.Quaternion().setFromAxisAngle(Y, -q.yaw), s: [1, 1, 1], dry: 0.9, seed: 3, tone: 0.9, kind: q.kind || 0, gy: q.g }];
+  for (const [ph, L] of Object.entries(PHASES)) { for (let v = 0; v < 3; v++) add(ph, geo[v], L.filter(s => s.kind === 0 && s.v === v)); add(ph, thin, L.filter(s => s.kind === 1)); add(ph, thin, L.filter(s => s.kind === 2)); add(ph, stone, L.filter(s => s.kind === 3));
+    for (const q of L.cores || []) { const g = q.box ? new THREE.CylinderGeometry(0.94, 1, 1, 32, 4).translate(0, 0.5, 0) : new THREE.SphereGeometry(1, 24, 14, 0, TAU, 0, Math.PI / 2); if (q.box) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), r = Math.hypot(x, z); if (r > 1e-4) { const c = x / r, s = z / r, k = Math.pow(Math.pow(Math.abs(c), 2.8) + Math.pow(Math.abs(s), 2.8), -1 / 2.8); P.setXYZ(i, x * k, P.getY(i), z * k); } } } g.scale(q.a, q.h, q.b); g.computeVertexNormals(); add(ph, g, one(g, q)); }
+    if (L.shell) add(ph, L.shell, [{ p: V3(), q: new THREE.Quaternion(), s: [1, 1, 1], dry: 1, seed: 11.1, tone: 0.35, kind: 1, gy: FEET.stack ? groundH(FEET.stack[0], FEET.stack[1]) : 0 }]); } })();
+// ?turf=season: only what would be out on this date. Cutting from early May, spread two or three weeks, footed, footed again, clamped, home by September
+const TURF_CAL = { spread: [124, 185], foot: [142, 215], refoot: [165, 240], clamp: [190, 270], stack: [0, 366], left: [0, 366] };
+function turfSeason(doy) { for (const [k, L] of Object.entries(TURF.mesh)) { const on = TURF.mode === 'all' || (doy >= TURF_CAL[k][0] && doy <= TURF_CAL[k][1]); for (const m of L) if (m) m.visible = on; } TURF.words = TURF.mode === 'all' ? 'turf: cut · spread · footed · footed again · clamped · stacked, side by side'
+  : doy < 124 ? 'turf: last year\'s stack by the path, water in the cuttings' : doy < 142 ? 'turf: the bank is open; sods spread on top of it' : doy < 165 ? 'turf: spread and footed' : doy < 190 ? 'turf: footed, and footed again' : doy < 241 ? 'turf: drying in footings and clamps' : doy < 271 ? 'turf: the last clamps going home' : 'turf: stacked by the path under rushes'; }
+for (const m of cutMeshes) castShadow(m);
 buildBlades();
 { const d = new Uint8Array(CAN.S * CAN.S * 4); for (let i = 0; i < CAN.a.length; i++) { d[i * 4] = clamp(CAN.a[i], 0, 1) * 255; d[i * 4 + 3] = 255; } const t = new THREE.DataTexture(d, CAN.S, CAN.S, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uCan.value = t; }
 
@@ -683,20 +872,20 @@ function standPose(t) {
    Every shot is picked from what the bog is doing: a gust front coming, low light, still water. Cuts wait for a gust to break over the lens.
    The crew only looks. It never writes to the wind, the grass or the light. */
 const STAND = Q.get('cam') === 'stand' || Q.has('yaw') || Q.has('face'), HOLD = Q.get('shot');
-const MV = MZCam.V, crng = mulberry(SEED + 4242), rr = (a, b) => a + (b - a) * crng();
+const MV = MZCam.V, crng = mulberry(SEED + 4242 + num('camseed', 0) * 977), rr = (a, b) => a + (b - a) * crng();
 const mmOf = fov => 12 / Math.tan(rad(fov) / 2), fovOf = mm => 2 * deg(Math.atan(12 / mm));   // 24 mm high frame
 const POOLS = (() => { const L = []; for (let x = -30; x <= 30; x += 1) for (let z = -30; z <= 30; z += 1) { if (Math.hypot(x, z) > 30 || veg(x, z).pool < 0.9) continue; let n = 0; for (let a = 0; a < 8; a++) for (const q of [1, 2, 3]) if (veg(x + Math.cos(a * TAU / 8) * q, z + Math.sin(a * TAU / 8) * q).pool > 0.9) n++; L.push([x, z, n]); } return L.sort((a, b) => b[2] - a[2]).slice(0, 12); })();
 const KEY = { dir: V3(0, 1, 0), az: 0, el: 0, out: 0 };   // the light that matters now: sun, or moon at night
 const lightYaw = () => Math.atan2(KEY.dir.z, KEY.dir.x);
 const clearAlong = (x, z, a, d) => { let c = 0; for (let q = 0.4; q < d; q += 0.3) c += canAt(x + Math.cos(a) * q, z + Math.sin(a) * q) * Math.exp(-q / 3); return c; };
-const okSpot = (x, z) => veg(x, z).pool < 0.05 && canAt(x, z) < 0.5 && BUSHES.every(b => Math.hypot(b[0] - x, b[1] - z) > 1.2) && Math.hypot(x + 2.6, z - 26) > 1.8;
+const okSpot = (x, z) => !occ(x, z) && veg(x, z).pool < 0.05 && canAt(x, z) < 0.5 && BUSHES.every(b => Math.hypot(b[0] - x, b[1] - z) > 1.2) && Math.hypot(x + 2.6, z - 26) > 1.8;
 function spot(R, a, d, n = 40) { let best = null, bs = 1e9; for (let i = 0; i < n; i++) { const q = Math.sqrt(crng()) * R, b = crng() * TAU, x = Math.cos(b) * q, z = Math.sin(b) * q; if (!okSpot(x, z)) continue; const c = clearAlong(x, z, a, d) - 0.35 * (groundH(x, z) - groundH(x + Math.cos(a) * 12, z + Math.sin(a) * 12)) + 0.09 * Math.max(-6, x * Math.cos(a) + z * Math.sin(a)); if (c < bs) { bs = c; best = [x, z]; } } return best || [0, 0]; }
 // a view of a subject from distance d: the most open of 24 bearings, with the light behind or across it
 function around(x, z, d, h) { let best = null, bs = 1e9; const la = lightYaw(); for (let i = 0; i < 24; i++) { const a = i / 24 * TAU + crng() * 0.2, X = x - Math.cos(a) * d, Z = z - Math.sin(a) * d; if (Math.hypot(X, Z) > 31 || !okSpot(X, Z)) continue; const back = Math.cos(a - la); const c = clearAlong(X, Z, a, d * 0.7) * 1.2 - (KEY.el < 40 ? 0.9 * back : 0) - 0.4 * (groundH(X, Z) - groundH(x, z)) + crng() * 0.35; if (c < bs) { bs = c; best = a; } } return best == null ? crng() * TAU : best; }
 const el = (S, t) => S.t0 == null ? 0 : Math.max(0, t - S.t0);
 const ease = (a, b, t, T) => lerp(a, b, smooth(t / T));
 const base = (kind, label, mm, N, o) => Object.assign({ kind, label, mm, N, t0: null, minHold: 16, maxHold: 38, minPrep: 0.3, pan: 1.6, onAir(t) { this.t0 = t; } }, o);
-const at = (x, h, z) => MV(x, groundH(x, z) + h, z);
+const at = (x, h, z) => MV(x, natH(x, z) + h, z);   // heights are kept from the old surface, so a drifting lens never drops into a cutting
 const upwind = () => [-WIND.dir[0], -WIND.dir[1]];
 const SHOTS = {
   // in the grass, looking across the wind, blades going past the glass
@@ -727,6 +916,18 @@ const SHOTS = {
   // above it: the gusts drawn on the bog
   high() { const u = upwind(), a = Math.atan2(u[1], u[0]) + rr(0.5, 1.3) * (crng() < 0.5 ? -1 : 1), x = -Math.cos(a) * rr(12, 20) + rr(-5, 5), z = -Math.sin(a) * rr(12, 20) + rr(-5, 5), h = rr(4.2, 6.4);
     return base('high', 'above the gusts', 35, 5.6, { maxHold: 44, pose: t => { const e = el(this_(), t) * 0.12; return { pos: at(x + Math.cos(a) * e, h + e * 0.12, z + Math.sin(a) * e) }; }, aim: t => { const X = x + Math.cos(a) * (17 + el(this_(), t) * 0.12), Z = z + Math.sin(a) * (17 + el(this_(), t) * 0.12); return { look: MV(X, groundH(x, z) + 0.4, Z), fov: fovOf(35) }; }, focus: () => 16, want: () => 0.65 + 0.6 * sstep(5, 11, WIND.W) }); },
+  // down in the cutting, along the face of the bank
+  bank() { const c = TB, dir = crng() < 0.5 ? 1 : -1, u0 = dir > 0 ? rr(-6, -1.5) : rr(4.5, 8), w = rr(-2.6, -1.7), h = rr(0.75, 1.15), P = cutXZ(c, u0, w), Lk = cutXZ(c, u0 + dir * 4.6, -0.05), sp = 0.03 * dir;
+    return base('bank', 'at the turf bank', 32, 4, { pose: t => { const e = el(this_(), t) * sp; return { pos: MV(P[0] + c.a[0] * e, c.F + h, P[1] + c.a[1] * e) }; }, aim: t => { const e = el(this_(), t) * sp; return { look: MV(Lk[0] + c.a[0] * e, c.F + 0.72, Lk[1] + c.a[1] * e), fov: fovOf(32) }; }, focus: (S, t) => ease(2.2, 4.6, el(S, t) - 3, 10), want: () => 1.1 }); },
+  // sods on end, close
+  footings() { const L = TURF.mesh.foot[0].visible ? (crng() < 0.6 || !TURF.mesh.refoot[0].visible ? FEET.foot : FEET.refoot) : TURF.mesh.refoot[0].visible ? FEET.refoot : null; if (!L) return SHOTS.stack(); let bst = null, bs = 1e9; for (let k = 0; k < 40; k++) { const F = L[crng() * L.length | 0], d = rr(1.7, 2.6), a = around(F[0], F[1], d), X = F[0] - Math.cos(a) * d, Z = F[1] - Math.sin(a) * d, c = clearAlong(X, Z, a, d * 0.7) + (okSpot(X, Z) && !cutHere(X, Z) ? 0 : 9) + 3 * [...FEET.foot, ...FEET.refoot].filter(G => { if (G === F) return false; const q = (G[0] - X) * Math.cos(a) + (G[1] - Z) * Math.sin(a), s = Math.abs((G[1] - Z) * Math.cos(a) - (G[0] - X) * Math.sin(a)); return q > -0.4 && q < d - 0.1 && s < 0.3 + 0.24 * q; }).length; if (c < bs) { bs = c; bst = [F, d, a]; } } const [F, d, a] = bst, w = (crng() < 0.5 ? -1 : 1) * 0.007;
+    return base('footings', 'footed turf', 50, 3.5, { pose: t => { const b = a + w * el(this_(), t); return { pos: at(F[0] - Math.cos(b) * d, 0.62, F[1] - Math.sin(b) * d) }; }, aim: () => ({ look: at(F[0], F[2] * 0.52, F[1]), fov: fovOf(50) }), focus: () => d - 0.15, want: () => 1.1 }); },
+  // the drying ground: every stage in one look, from the slane to the clamp
+  drying() { const c = TB, s = crng() < 0.5 ? 1 : -1, P = cutXZ(c, s * rr(11.4, 12.6), rr(1.5, 4)), Lk = cutXZ(c, s * 2.5, 4), h = rr(1.9, 2.7), g = natH(P[0], P[1]);
+    return base('drying', 'the drying ground', 35, 5.6, { maxHold: 46, pose: t => { const e = el(this_(), t) * 0.04; return { pos: MV(P[0] + c.n[0] * e, g + h, P[1] + c.n[1] * e) }; }, aim: () => ({ look: MV(Lk[0], natH(Lk[0], Lk[1]) + 0.1, Lk[1]), fov: fovOf(35) }), focus: () => 8, want: () => 1.1 }); },
+  // the stack by the path
+  stack() { const F = FEET.stack, d = rr(4.6, 6.2), a = around(F[0], F[1], d), w = (crng() < 0.5 ? -1 : 1) * 0.006;
+    return base('stack', 'the turf stack', 45, 4, { pose: t => { const b = a + w * el(this_(), t); return { pos: at(F[0] - Math.cos(b) * d, 1.35, F[1] - Math.sin(b) * d) }; }, aim: () => ({ look: at(F[0], 0.82, F[1]), fov: fovOf(45) }), focus: () => d - 0.9, want: () => 1.0 }); },
   // eye height, the whole place
   wide() { const a = crng() * TAU, [x, z] = spot(14, a, 4), w = (crng() < 0.5 ? -1 : 1) * 0.004;
     return base('wide', 'the bog', 28, 5.6, { maxHold: 50, pose: () => ({ pos: at(x, 1.62, z) }), aim: t => { const b = a + w * el(this_(), t); return { look: MV(x + Math.cos(b) * 20, groundH(x, z) + 0.55, z + Math.sin(b) * 20), fov: fovOf(28) }; }, focus: () => 11, want: () => 1.0 }); },
@@ -738,7 +939,7 @@ const CREW = new MZCam.Crew({ drones: [1, 2, 3, 4].map(i => ({ name: 'MZ.CAM ' +
   // cut on the wind: as a gust reaches the lens. In still air, or after 7 s, cut anyway
   gate: t => { if (CS.pend == null) CS.pend = t; const g = gustAt(LIS.x, LIS.z), up = g > 0.56 && g > CS.g; return up || WIND.W < 2.5 || t - CS.pend > 7; }, onCut: () => { CS.pend = null; CS.focus = null; } });
 const CS = { t: null, g: 0.5, pend: null, focus: null, recent: [] }, LIS = { x: 0, z: 0, y: 1.6, yaw: 0 };
-function nextKind() { if (HOLD && SHOTS[HOLD]) return HOLD; const ks = Object.keys(SHOTS).filter(k => !CS.recent.includes(k) && !CREW.drones.some(d => d.shot && d.shot.kind === k)); const w = ks.map(k => ({ knee: 1.2, tussock: 1.1, gust: 1.5, pool: 1.0, stone: 0.7, leaves: 0.5, light: KEY.el < 24 ? 1.5 : 0.4, high: 0.8, wide: 1.1 })[k]); let q = crng() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < ks.length; i++) { q -= w[i]; if (q <= 0) return ks[i]; } return ks[0]; }
+function nextKind() { if (HOLD && SHOTS[HOLD]) return HOLD; const ks = Object.keys(SHOTS).filter(k => !CS.recent.includes(k) && !CREW.drones.some(d => d.shot && d.shot.kind === k)); const w = ks.map(k => ({ knee: 1.2, tussock: 1.1, gust: 1.5, pool: 1.0, stone: 0.7, leaves: 0.5, light: KEY.el < 24 ? 1.5 : 0.4, high: 0.8, wide: 1.1, bank: 1.2, footings: 1.2, drying: 1.1, stack: 0.8 })[k]); let q = crng() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < ks.length; i++) { q -= w[i]; if (q <= 0) return ks[i]; } return ks[0]; }
 function place(d, t) { const S = makeShot(nextKind()); CS.recent.push(S.kind); if (CS.recent.length > 3) CS.recent.shift(); CREW.assign(d, S); const g = S.pose(t, d); d.pos = g.pos; d.vel = MV(); d.aim = null; d.fov = { p: S.aim(t, d).fov, v: 0 }; d.arrivedAt = t; }
 function keyLight(t) { const S = sunState(t), M = moonState(t), sun = S.el > -2.5; const L = sun ? S : M; KEY.dir = L.dir; KEY.el = L.el; KEY.out = 1 - cloudAtDir(L.dir); KEY.sun = sun; }
 function crewStep(t) {
@@ -751,7 +952,13 @@ function crewStep(t) {
     const k = Math.min(1, h / 1.6); LIS.x += (L.pos.x - LIS.x) * k; LIS.z += (L.pos.z - LIS.z) * k; LIS.y += (L.pos.y - groundH(L.pos.x, L.pos.z) - LIS.y) * k;   // the ear glides to the new place, so a cut never clicks or jumps
     const f = L.cam.f, yw = Math.atan2(-f.x, -f.z); LIS.yaw += Math.atan2(Math.sin(yw - LIS.yaw), Math.cos(yw - LIS.yaw)) * k; }
 }
-function camPose(t) { if (STAND) { const P = standPose(t); P.fov = num('fov', 50); P.N = 4; P.up = CAM_H; P.ear = P; return P; }
+// a scripted move (used by the render kit). Keys are { t, pos:[x, h, z], look:[x, h, z], mm, f, focus }; h is metres above the ground there.
+const PATH = Q.has('path') ? JSON.parse(Q.get('path')) : null;
+if (PATH) for (const k of PATH.keys) { k.P = [k.pos[0], groundH(k.pos[0], k.pos[2]) + k.pos[1], k.pos[2]]; k.L = [k.look[0], groundH(k.look[0], k.look[2]) + k.look[1], k.look[2]]; }
+function pathPose(t) { keyLight(t); const K = PATH.keys, q = t - PATH.t0; let i = 0; while (i < K.length - 2 && q >= K[i + 1].t) i++; const a = K[i], b = K[Math.min(i + 1, K.length - 1)]; let u = b.t > a.t ? clamp((q - a.t) / (b.t - a.t), 0, 1) : 0; if (PATH.ease === 'smooth') u = smooth(u);
+  const m3 = (A, B) => A.map((v, j) => lerp(v, B[j], u)), g = (k, d) => lerp(a[k] ?? d, b[k] ?? a[k] ?? d, u), P = m3(a.P, b.P), L = m3(a.L, b.L), dx = L[0] - P[0], dy = L[1] - P[1], dz = L[2] - P[2], h = Math.hypot(dx, dz), fov = fovOf(g('mm', 40)), j = 0.0012 * fov / 40;
+  const yaw = Math.atan2(-dx, -dz), fa = a.focus ?? 6, fb = b.focus ?? fa; return { x: P[0], y: P[1], z: P[2], yaw: yaw + j * (Math.sin(t * 0.73) + 0.6 * Math.sin(t * 1.37 + 1)), pitch: Math.atan2(dy, h) + j * (Math.sin(t * 0.61 + 2) + 0.5 * Math.sin(t * 1.71)), roll: 0.0012 * Math.sin(t * 0.43), fov, N: g('f', 4), focus: Math.exp(lerp(Math.log(fa), Math.log(fb), u)), up: P[1] - groundH(P[0], P[2]), ear: { x: P[0], z: P[2], yaw }, shot: { label: 'scripted', kind: 'path', N: g('f', 4) } }; }
+function camPose(t) { if (PATH) return pathPose(t); if (STAND) { const P = standPose(t); P.fov = num('fov', 50); P.N = 4; P.up = CAM_H; P.ear = P; return P; }
   crewStep(t); const L = CREW.liveDrone, C = L.cam, f = C.f, j = 0.0016 * (40 / C.fov < 1 ? 1 : C.fov / 40);   // a breath of hand movement, scaled to the lens
   return { x: C.pos.x, y: C.pos.y + 0.004 * Math.sin(t * 1.1), z: C.pos.z, yaw: Math.atan2(-f.x, -f.z) + j * (Math.sin(t * 0.73) + 0.6 * Math.sin(t * 1.37 + 1)), pitch: Math.asin(f.y) + j * (Math.sin(t * 0.61 + 2) + 0.5 * Math.sin(t * 1.71)), roll: 0.0015 * Math.sin(t * 0.43), fov: C.fov, N: L.shot.N, focus: CS.focus, up: LIS.y, ear: { x: LIS.x, z: LIS.z, yaw: LIS.yaw }, shot: L.shot }; }
 
@@ -799,9 +1006,9 @@ function render(t) {
   const still = 1 - smooth((WIND.W - 1.5) / 4);
   U.uMist.value = clamp(smooth((SM.rh - 90) / 9) * 0.7 * still + smooth((1.8 - (SM.temp - SM.dew)) / 1.8) * 0.4 * still + night * 0.1 * still, 0, 0.75);
   U.uWet.value = wet;
-  if (Math.abs(t - seasonAt_) > 60 || seasonAt_ < 0) { seasonAt_ = t; STATE.doy = dayOfYear(t); const c = seasonAt(STATE.doy); ['uMolBase', 'uMolTip', 'uHeath', 'uHeathTip', 'uSedge', 'uMoss'].forEach((k, i) => U[k].value.copy(c[i]));
+  if (Math.abs(t - seasonAt_) > 60 || seasonAt_ < 0) { seasonAt_ = t; STATE.doy = dayOfYear(t); turfSeason(STATE.doy); const c = seasonAt(STATE.doy); ['uMolBase', 'uMolTip', 'uHeath', 'uHeathTip', 'uSedge', 'uMoss'].forEach((k, i) => U[k].value.copy(c[i]));
     const dy = STATE.doy, gr = Math.exp(-Math.pow((dy - 190) / 62, 2)); U.uGreen.value = 0.12 + 0.6 * gr; U.uCulm.value = dy > 90 && dy < 190 ? sstep(150, 190, dy) : 1; }
-  rainU.uRain.value = smooth((SM.precip - 0.05) / 1.5) * (0.4 + 0.6 * day + 0.2); rainU.uRT.value = t % 2000; rain.visible = rainU.uRain.value > 0.01;
+  rainU.uRain.value = Math.min(2.2, Math.max(0.6, renderer.domElement.height / 1080)) * smooth((SM.precip - 0.05) / 1.5) * (0.4 + 0.6 * day + 0.2); rainU.uRT.value = t % 2000; rain.visible = rainU.uRain.value > 0.01;
   renderer.toneMappingExposure = lerp(3.4, 0.82, day) * lerp(1, 1.62, Math.pow(cover, 3) * day) * (1 - 0.42 * STATE.sunOut * Math.pow(Math.max(0, S.dir.dot(camera.getWorldDirection(V3()))), 3));
   // wind field around the viewer (1 m texels, snapped so it never swims)
   U.uFieldC.value.set(Math.round(P.x), Math.round(P.z)); renderer.setRenderTarget(fieldRT); fieldQuad.render(renderer); renderer.setRenderTarget(null);
@@ -874,7 +1081,7 @@ function buildAudio(ctx, src) {
 const lvl = s => Math.pow(clamp(s / 12, 0, 1.25), 1.5);
 function audioTick(tNow, tA) {
   const ctx = AU.ctx, g = AU.g; if (!ctx || !g) return; advance(tNow);
-  const CP = camPose(tNow), P = CP.ear, hi = 1 / (1 + Math.max(0, CP.up - 2) * 0.12), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
+  const CP = camPose(tNow), P = CP.ear, dp = cutHere(P.x, P.z), hi = 1 / (1 + Math.max(0, CP.up - 2) * 0.12) * (1 - 0.38 * smooth((dp ? dp.d : 0) / 1.1)), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
   const sp = (ah, rt) => speedAt(P.x + fx * ah + rx * rt, P.z + fz * ah + rz * rt);
   const sL = (sp(7, -8) + sp(3, -4)) / 2, sR = (sp(7, 8) + sp(3, 4)) / 2, sN = sp(1.5, 0), W = WIND.W, set = (prm, v, tc) => prm.setTargetAtTime(v, tA, tc);
   [sL, sR].forEach((s, i) => { set(g.grass[i].g.gain, (0.12 + 2.6 * lvl(s)) * hi, 0.12); set(g.grass[i].f.frequency, lerp(230, 640, clamp(s / 16, 0, 1)), 0.15); });
@@ -918,6 +1125,7 @@ air ${SM.temp.toFixed(1)} °C · humidity ${SM.rh.toFixed(0)}% · dew point ${SM
 cloud ${SM.cloud.toFixed(0)}% · visibility ${(SM.vis / 1000).toFixed(0)} km${SM.precip > 0.05 ? ' · rain ' + SM.precip.toFixed(1) + ' mm' : ''}
 lay of the grass: combed toward ${compass(layDir)} · ${(layM * 100).toFixed(0)}%, set by the last hours of wind
 ${seasonWords(S.doy)}
+${TURF.words}
 ${S.shot ? `MZ.CAM · ${S.shot.label} · ${S.mm.toFixed(0)} mm f/${S.shot.N} · focus ${S.focus.toFixed(1)} m` : `focus ${S.focus.toFixed(0)} m`}
 <b>what controls what</b>
 wind + gusts → how far each blade bends; gusts run across the bog at the wind's speed
@@ -938,7 +1146,7 @@ addEventListener('resize', () => { if (!CAPTURE) onResize(); });
 renderer.domElement.addEventListener('webglcontextlost', e => e.preventDefault());
 if (!CAPTURE && !Q.has('data')) { await Promise.race([refreshData(), new Promise(r => setTimeout(r, 6000))]); setInterval(refreshData, 15 * 60 * 1000); }
 render(0); renderInfo();
-window.MZ = { ready: true, crew: CREW, kinds: Object.keys(SHOTS), dbg: { POOLS, TUSS, U, SHD, renderer }, get cam() { const d = CREW.liveDrone; return { kind: d.shot && d.shot.kind, pos: d.pos, fov: d.fov.p, cuts: CREW.cuts }; }, get DATA() { return DATA; }, get SM() { return SM; }, get WIND() { return WIND; }, get S() { return STATE; }, blades: () => BLADES.n, refresh: refreshData,
+window.MZ = { ready: true, turf: { CUTS, FEET, TURF, PHASES, cutXZ }, crew: CREW, kinds: Object.keys(SHOTS), dbg: { POOLS, TUSS, U, SHD, renderer }, get cam() { const d = CREW.liveDrone; return { kind: d.shot && d.shot.kind, pos: d.pos, fov: d.fov.p, cuts: CREW.cuts }; }, get DATA() { return DATA; }, get SM() { return SM; }, get WIND() { return WIND; }, get S() { return STATE; }, blades: () => BLADES.n, refresh: refreshData,
   seek(t) { render(t); renderInfo(); }, dry(t) { advance(t); return camPose(t); }, groundH, veg, audioWav: renderAudioOffline, get AUstate() { return AU.ctx ? AU.ctx.state : 'none'; }, get AUlast() { return AU.last; }, get AUtrim() { return AU.trimDb || 0; } };
 if (!CAPTURE) {
   // one wall clock for picture and sound. The picture draws on animation frames; the sound runs on its own timer, so it keeps
