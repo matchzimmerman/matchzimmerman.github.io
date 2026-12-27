@@ -36,9 +36,10 @@ Each iteration lives in its own folder and is never overwritten. The root URL al
 - **v3** · fixes the clipping and crackling in the sound. The noise now comes from a long buffer, as in WATER STUDIES, instead of an AudioWorklet, whose thread a heavy render could starve. The audio runs with larger playback buffers. The compressor, which added hidden make-up gain, and the full-scale soft clip are replaced by a true ceiling at -3 dBFS: linear up to -9 dBFS, a soft knee above that, and room for about 12 dB over before anything clamps. Each voice's level is capped for extreme wind, and an auto-trim turns the whole mix down quickly if it ever nears the ceiling. A 25 m/s storm with 40 m/s gusts now peaks at about -6 dBFS. https://www.matchzimmerman.com/MZTV/sources/bit-field-023-bog-studies/v3/
 - **v4** · photoreal pass and MZ.CAM. The sun, or the moon at night, now casts the shadow of every near blade, leaf and stone. Blades have midribs, wear, burnt tips and stands of russet and bleached straw; there are flower stems and last year's fallen grass. The ground is dead grass over peat with sphagnum in the wet, drawn strand by strand at start with no image files. Pools lie level with fine ripples, and two sit close by. New cloud lighting, moonlit nights, film-like tone and thin-lens focus. MZ.CAM replaces the slow turn; `?cam=stand` brings the old view back. The rhododendrons now stand on separate thin stems with no dark centre. If the machine cannot keep up, the piece eases its own quality. https://www.matchzimmerman.com/MZTV/sources/bit-field-023-bog-studies/v4/
 - **v5** · the turf. Channels where turf has been cut: this year's bank, three bars deep, with water at its foot and earlier years' ground grown over in front, plus two old slumped channels. On top of the bank: sods spread, footed, footed again, clamped, and a rush-thatched stack by the path. Four new kinds of shot. The bank shelters the ear when the lens is down in the cutting. Also fixes the tiny black and white specks far off in v4's high shot. https://www.matchzimmerman.com/MZTV/sources/bit-field-023-bog-studies/v5/
+- **v6** · the footings corrected from Match's own knowledge: three or four sods leaning to a point like a pyramid, nothing laid across the top, first and second time round. Fresh turf now lies flat in the even grid the cutter leaves. https://www.matchzimmerman.com/MZTV/sources/bit-field-023-bog-studies/v6/
 
 ## The turf, and where it comes from
-Built from published accounts, Connemara ones first. Where they disagree the piece takes the middle or shows a range.
+The laying out and the footing follow how Match knows it to be done. The rest is built from published accounts, Connemara ones first. Where they disagree the piece takes the middle or shows a range.
 
 | In the piece | Accounts |
 |---|---|
@@ -47,9 +48,9 @@ Built from published accounts, Connemara ones first. Where they disagree the pie
 | Water at the foot of the face | The Funstons: trenches fill quickly |
 | Brown above, black below | raisedbogs.ie (Killyconny, a raised bog) |
 | Sod 0.44 m long, square in section, shrinking as it dries | cc-cottages.com (Connemara): about 18 inches, square; Achill: 14 to 18 inches. Shrinks to about half: Our Irish Heritage |
-| Spread singly for one to three weeks | One week (the Funstons), two (cc-cottages), two to three (Claregalway) |
-| Footed (gróigeadh): 5 to 7 on end, one across the top | 4 to 12 in different accounts; 5 or 6 in Adams (Connemara), 6 or 7 in Claregalway. Sod across the top: Inagh Valley, Connemara |
-| Footed again (ath-ghróigeadh) in bigger footings | Named as its own stage in Connemara song commentary (Leann Teanga: An Reiviú) |
+| Laid flat in a grid, as the cutter leaves it; one to three weeks | The grid: Match. The time: one week (the Funstons), two (cc-cottages), two to three (Claregalway) |
+| Footed (gróigeadh): three or four sods leaning in as a pyramid, nothing across the top | Match. Published accounts vary from 4 to 12 sods, and some lay one across the top (v5 did) |
+| Footed again (ath-ghróigeadh): the same lean, drier and further apart | Named as its own stage in Connemara song commentary (Leann Teanga: An Reiviú) |
 | Clamp (dúchán) on the bog | Several accounts; the shape here is ours |
 | Long rounded stack, rush thatch, stones as weights | cc-cottages (Connemara), which describes a fishing net; here it is drawn as a rope grid |
 | Old channels with moss, purple moor grass and heather | Galway County Council and NPWS habitat descriptions of cutover bog |

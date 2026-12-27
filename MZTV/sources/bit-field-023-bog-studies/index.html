@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MZTV · BIT FIELD 023 · BOG STUDIES · v5 · INVERIN</title>
+<title>MZTV · BIT FIELD 023 · BOG STUDIES · v6 · INVERIN</title>
 <!--
   MZTV · BIT FIELD 023 · BOG STUDIES
   Standing in the bog above Inverin. The only subject is wind moving through grass: purple moor grass tussocks, heather,
@@ -643,11 +643,10 @@ function sod(list, p, X, up, dry, o = {}) { const x = X.clone().normalize(), z =
 const dirOf = a => V3(Math.cos(a), 0, Math.sin(a));
 function lay(list, x, z, yaw, dry, lift = 0) { const s = sodSize(dry), d = dirOf(yaw), h = s[0] * 0.42, y0 = groundH(x - d.x * h, z - d.z * h), y1 = groundH(x + d.x * h, z + d.z * h), y = Math.max((y0 + y1) / 2, groundH(x, z)); d.y = (y1 - y0) / (2 * h); const up = V3(tr(-0.16, 0.16), 1, tr(-0.16, 0.16));
   sod(list, V3(x, y + s[1] * 0.4 + lift, z), d, up, dry, { size: s, gy: y }); if (!lift) { for (const k of [-0.75, -0.25, 0.25, 0.75]) occSet(x + d.x * h * k, z + d.z * h * k, 0.06); canSplat(x, z, 0.26, 0.22); } }
-// a footing: sods on end, leaning in on each other, one or two laid across the top to steady them
-function footing(list, x, z, n, dry, crown, r) { const a0 = trnd() * TAU, g = groundH(x, z); let top = 0;
-  for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU + tr(-0.2, 0.2), s = sodSize(dry).map((v, k) => k ? v * (k === 1 ? 0.78 : 0.88) : v * tr(0.94, 1.14)), th = Math.asin(clamp((r - 0.01) / s[0], 0.15, 0.8)) * tr(0.86, 1.04), out = dirOf(a), bx = x + out.x * r, bz = z + out.z * r, gy = groundH(bx, bz), d = V3(-out.x * Math.sin(th), Math.cos(th), -out.z * Math.sin(th)), side = dirOf(a + Math.PI / 2).multiplyScalar(tr(-0.16, 0.16)); d.add(side).normalize(); out.addScaledVector(dirOf(a + Math.PI / 2), tr(-0.45, 0.45));
+// a footing, as Match's people do it: three or four sods on end, leaning in to a point like a pyramid. Nothing goes across the top
+function footing(list, x, z, n, dry, r) { const a0 = trnd() * TAU, g = groundH(x, z); let top = 0;
+  for (let i = 0; i < n; i++) { const a = a0 + i / n * TAU + tr(-0.13, 0.13), s = sodSize(dry).map((v, k) => k ? v * 0.9 : v * tr(1.0, 1.1)), th = Math.asin(clamp((r - s[1] * 0.42) / s[0], 0.15, 0.8)) * tr(0.95, 1.05), out = dirOf(a), bx = x + out.x * r, bz = z + out.z * r, gy = groundH(bx, bz), d = V3(-out.x * Math.sin(th), Math.cos(th), -out.z * Math.sin(th)), side = dirOf(a + Math.PI / 2).multiplyScalar(tr(-0.06, 0.06)); d.add(side).normalize(); out.addScaledVector(dirOf(a + Math.PI / 2), tr(-0.2, 0.2));
     sod(list, V3(bx, gy - 0.015, bz).addScaledVector(d, s[0] / 2), d, out, dry, { size: s, gy: g }); top = Math.max(top, gy + s[0] * Math.cos(th)); occSet(bx, bz, 0.07); }
-  for (let i = 0; i < crown; i++) { const s = sodSize(dry), d = dirOf(a0 + i * 1.5 + tr(-0.3, 0.3)); d.y = tr(-0.12, 0.12); sod(list, V3(x + tr(-0.03, 0.03), top + s[1] * (0.22 + 0.85 * i), z + tr(-0.03, 0.03)), d, Y, dry, { size: s, gy: g }); }
   occSet(x, z, r * 0.8); canSplat(x, z, r + 0.16, 0.7); return top - g; }
 // a built heap: courses of sods laid with their ends out round a core. prof(h) gives how far the wall has come in at that height
 function heap(list, x, z, yaw, A, B, H, dry, prof, loose) { const e = dirOf(yaw), f = dirOf(yaw + Math.PI / 2), g = Math.min(...Array.from({ length: 16 }, (_, i) => groundH(x + (e.x * A * Math.cos(i * 0.3927) + f.x * B * Math.sin(i * 0.3927)) * 1.05, z + (e.z * A * Math.cos(i * 0.3927) + f.z * B * Math.sin(i * 0.3927)) * 1.05))) - 0.05, pw = 2.8, rad = a => Math.pow(Math.pow(Math.abs(Math.cos(a)), pw) + Math.pow(Math.abs(Math.sin(a)), pw), -1 / pw), P = (a, k, y) => V3(x, g + y, z).addScaledVector(e, Math.cos(a) * rad(a) * (A * k)).addScaledVector(f, Math.sin(a) * rad(a) * (B * k));
@@ -658,12 +657,12 @@ function heap(list, x, z, yaw, A, B, H, dry, prof, loose) { const e = dirOf(yaw)
   for (let i = -5; i <= 5; i++) for (let j = -5; j <= 5; j++) { const X = i / 5, Zz = j / 5; if (X * X + Zz * Zz > 1) continue; occSet(x + e.x * X * A * 1.05 + f.x * Zz * B * 1.05, z + e.z * X * A * 1.05 + f.z * Zz * B * 1.05, 0.2); }
   for (let i = -3; i <= 3; i++) canSplat(x + e.x * A * i / 3, z + e.z * A * i / 3, B + 0.12, 0.6); return { g, P }; }
 (() => { const at = (u, w) => cutXZ(TB, u, w), ax = Math.atan2(TB.a[1], TB.a[0]), ac = ax + Math.PI / 2;
-  // 1 spread: thrown up from the slane and laid out singly in rows. Those nearest the working end are this morning's
-  for (let w = 0.95, r = 0; w < 6.6; w += 0.6, r++) for (let u = 3.3; u < TB.L - 0.3; u += tr(0.18, 0.31)) { if (w < 1.3 && u < 3.6) continue; const [x, z] = at(u + tr(-0.02, 0.02), w + 0.14 * Math.sin(u * 0.8 + r) + tr(-0.07, 0.07)); if (trnd() < 0.05) continue; const age = clamp((TB.L - u) / 7.2, 0, 1) * 0.42 + tr(-0.05, 0.06); lay(PHASES.spread, x, z, ac + tr(-0.26, 0.26) + (trnd() < 0.08 ? tr(-1.1, 1.1) : 0), clamp(age, 0, 1)); }
-  // 2 footed: five to seven on end and one across the top
-  for (let w = 1.25; w < 6.9; w += 0.98) for (let u = -3.1; u < 2.7; u += 0.98) { if (trnd() < 0.06) continue; const [x, z] = at(u + tr(-0.27, 0.27), w + tr(-0.25, 0.25)), h = footing(PHASES.foot, x, z, 5 + (trnd() * 3 | 0), tr(0.42, 0.62), trnd() < 0.85 ? 1 : 2, tr(0.175, 0.2)); FEET.foot.push([x, z, h]); }
-  // 3 footed again: turned, two or three footings made into one, more air through it
-  for (let w = 1.4; w < 4.9; w += 1.35) for (let u = -9.2; u < -4.0; u += 1.3) { const [x, z] = at(u + tr(-0.34, 0.34), w + tr(-0.3, 0.3)), d = tr(0.66, 0.84); footing(PHASES.refoot, x, z, 5, d, 0, 0.13); const h = footing(PHASES.refoot, x, z, 7 + (trnd() * 3 | 0), d, 2 + (trnd() * 2 | 0), 0.235); FEET.refoot.push([x, z, h]); }
+  // 1 spread: thrown up from the slane and laid flat, one by one, in the cutter's grid. Those nearest the working end are this morning's
+  for (let w = 0.95, r = 0; w < 6.6; w += 0.6, r++) for (let u = 3.3; u < TB.L - 0.3; u += 0.225) { if (w < 1.3 && u < 3.6) continue; const [x, z] = at(u + tr(-0.014, 0.014), w + tr(-0.022, 0.022)); if (trnd() < 0.015) continue; const age = clamp((TB.L - u) / 7.2, 0, 1) * 0.42 + tr(-0.05, 0.06); lay(PHASES.spread, x, z, ac + tr(-0.07, 0.07), clamp(age, 0, 1)); }
+  // 2 footed: three or four leaning to a point
+  for (let w = 1.25; w < 6.9; w += 0.86) for (let u = -3.1; u < 2.7; u += 0.86) { if (trnd() < 0.06) continue; const [x, z] = at(u + tr(-0.17, 0.17), w + tr(-0.17, 0.17)), h = footing(PHASES.foot, x, z, trnd() < 0.4 ? 3 : 4, tr(0.42, 0.62), tr(0.185, 0.215)); FEET.foot.push([x, z, h]); }
+  // 3 footed again: turned and leaned up afresh, drier, smaller and paler, with more room round them
+  for (let w = 1.4; w < 4.9; w += 1.05) for (let u = -9.2; u < -4.0; u += 1.05) { const [x, z] = at(u + tr(-0.22, 0.22), w + tr(-0.22, 0.22)), d = tr(0.66, 0.84); const h = footing(PHASES.refoot, x, z, trnd() < 0.3 ? 3 : 4, d, tr(0.17, 0.2)); FEET.refoot.push([x, z, h]); }
   // 4 clamped: a dúchán, small heaps the wind still gets through
   for (const [u, w] of [[-8.6, 6.8], [-6.2, 7.1], [-3.7, 7.6]]) { const [x, z] = at(u, w), A = tr(0.62, 0.78), H = tr(0.72, 0.86); const h = heap(PHASES.clamp, x, z, ax + tr(-0.3, 0.3), A, A * 0.78, H, tr(0.85, 0.95), k => Math.sqrt(Math.max(0, 1 - k * k * 0.97)) * (1 - 0.1 * k), 0.35); core(PHASES.clamp, x, z, h.g, ax, A * 0.84, H * 0.9, A * 0.64, 0); for (let i = 0; i < 7; i++) { const a = trnd() * TAU, r = A + tr(0.15, 0.5); lay(PHASES.clamp, x + Math.cos(a) * r, z + Math.sin(a) * r, trnd() * TAU, 0.9); } FEET.clamp.push([x, z, H]); }
   // 5 the stack by the path: ends out, walls battered in, roped rushes over it against the rain, stones to hold the ropes
@@ -678,7 +677,7 @@ function heap(list, x, z, yaw, A, B, H, dry, prof, loose) { const e = dirOf(yaw)
     for (const cy of [-0.55, 0, 0.55]) { const pts = [], um = Math.pow(Math.pow(0.985, 2.8) - Math.pow(Math.abs(cy), 2.8), 1 / 2.8); for (let i = -20; i <= 20; i++) { const cx = i / 20 * um, r = Math.pow(Math.pow(Math.abs(cx), 2.8) + Math.pow(Math.abs(cy), 2.8), 1 / 2.8); pts.push(dome(r / 0.93, Math.atan2(cy, cx)).add(V3(0, 0.035, 0))); } rope(pts); }
     for (let i = 0; i < 16; i++) { const a = trnd() * TAU, p = h.P(a, 1.0 + tr(0.12, 0.35), 0); lay(L, p.x, p.z, trnd() * TAU, 0.95); } FEET.stack = [x, z, H + 0.5, yaw]; }
   // left behind: last year's footings that were never brought home, slumped at the edge of the ground
-  for (const [u, w] of [[-10.4, 3.2], [-10.9, 4.4]]) { const [x, z] = at(u, w); footing(PHASES.left, x, z, 4, 0.8, 0, 0.17); for (let i = 0; i < 4; i++) lay(PHASES.left, x + tr(-0.5, 0.5), z + tr(-0.5, 0.5), trnd() * TAU, 0.8); }
+  for (const [u, w] of [[-10.4, 3.2], [-10.9, 4.4]]) { const [x, z] = at(u, w); footing(PHASES.left, x, z, 3, 0.8, 0.18); for (let i = 0; i < 4; i++) lay(PHASES.left, x + tr(-0.5, 0.5), z + tr(-0.5, 0.5), trnd() * TAU, 0.8); }
 })();
 function core(list, x, z, g, yaw, a, h, b, tone, box) { (list.cores ||= []).push({ x, z, g, yaw, a, h, b, box }); }
 /* one sod: a rough block with its edges knocked off, sagging a little. Three of them, turned and scaled */
