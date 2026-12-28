@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MZTV · BIT FIELD 023 · BOG STUDIES · v8 · INVERIN</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070a08">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>MZTV · BIT FIELD 023 · BOG STUDIES · v9 · INVERIN</title>
 <!--
   MZTV · BIT FIELD 023 · BOG STUDIES
   Standing in the bog above Inverin. The only subject is wind moving through grass: purple moor grass tussocks, heather,
@@ -11,16 +13,20 @@
   Gusts are a field that travels across the bog at the real wind speed; every blade, leaf, pool and sound reads the same field.
   Params: ?info=0 ?audio=0 ?seed=N ?rate=N (clock speed) ?hour=H (Inverin start hour) ?utc=ISO ?data=JSON ?wind=M/S ?gust=M/S ?dir=DEG
           ?cover=0..1 ?rain=MM ?shot=KIND (hold one MZ.CAM shot) ?cam=stand (the v1-v3 standing view) ?face=wind|across ?yaw=RAD ?pitch=RAD ?fov=DEG ?height=M ?q=0..2 ?fresh=1 ?capture=1 ?turf=season (only the turf work that belongs to the date)
-  Keys: i info
+          ?phone=1|0 (force the phone layout on or off)
+  Tap, click or press i: info on and off
 -->
 <style>
 @font-face { font-family: 'JBM'; src: url('JetBrainsMono-Regular.woff2') format('woff2'); font-weight: 400; }
 @font-face { font-family: 'JBM'; src: url('JetBrainsMono-Medium.woff2') format('woff2'); font-weight: 500; }
-html, body { margin: 0; height: 100%; background: #070a08; overflow: hidden; }
-#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+html, body { margin: 0; height: 100%; background: #070a08; overflow: hidden; overscroll-behavior: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #info { position: fixed; left: 2.2vw; bottom: 2.4vh; font: 400 clamp(10px, 0.72vw, 15px)/1.5 'JBM', monospace; color: var(--ink, #e6e4d4);
   background: rgba(8, 11, 9, 0.55); padding: 0.8em 1em; letter-spacing: 0.02em; white-space: pre; }
 #info b { font-weight: 500; color: var(--hi, #fff); }
+html.phone #info { left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom)); width: fit-content; max-width: 30em; box-sizing: border-box; font-size: 12px; line-height: 1.55; padding: 10px 12px; white-space: pre-line; letter-spacing: 0; }
+html.phone #info .hint { opacity: .65; }
+html.phone #go { font-size: 17px; }
 #go[hidden] { display: none !important; }
 #go { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font: 500 20px 'JBM', monospace; color: #e6e4d4; background: rgba(7, 10, 8, 0.35); cursor: pointer; letter-spacing: 0.1em; }
 </style>
@@ -29,6 +35,10 @@ html, body { margin: 0; height: 100%; background: #070a08; overflow: hidden; }
 <body>
 <canvas id="gl"></canvas>
 <div id="info"></div>
+<script>
+{ const q = new URLSearchParams(location.search), f = q.get('phone'); window.PHONE = f ? f === '1' : q.get('capture') !== '1' && matchMedia('(pointer: coarse)').matches && matchMedia('(hover: none)').matches;
+  if (window.PHONE) { document.documentElement.classList.add('phone'); if (q.get('info') !== '0') document.getElementById('info').textContent = 'BOG STUDIES · growing the bog'; } }
+</script>
 <div id="go" hidden>▶ BOG STUDIES</div>
 <script src="mzcam.js"></script>
 <script type="module">
@@ -43,7 +53,7 @@ import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const Q = new URLSearchParams(location.search), num = (k, d) => Q.has(k) ? +Q.get(k) : d;
-const CAPTURE = Q.get('capture') === '1', QUAL = num('q', 2), RATE = num('rate', 1), MUTE = Q.get('audio') === '0';
+const CAPTURE = Q.get('capture') === '1', PHONE = window.PHONE, QUAL = num('q', PHONE ? 1 : 2), RATE = num('rate', 1), MUTE = Q.get('audio') === '0';
 const SEED = num('seed', 20260930);
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, k) => a + (b - a) * k, smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const sstep = (a, b, x) => smooth((x - a) / (b - a));
@@ -270,12 +280,12 @@ function seasonAt(doy) { let a = SEASON[SEASON.length - 1], b = SEASON[0], da = 
 function seasonWords(doy) { let w = SEASON_WORDS[SEASON_WORDS.length - 1][1]; for (const [d, s] of SEASON_WORDS) if (doy >= d - 8) w = s; return w; }
 
 /* ================= renderer ================= */
-const canvas = document.getElementById('gl');
+const canvas = document.getElementById('gl'), VW = () => canvas.clientWidth || innerWidth, VH = () => canvas.clientHeight || innerHeight;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: CAPTURE, powerPreference: 'high-performance' });
-renderer.setPixelRatio(CAPTURE ? 1 : Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight, false);
+renderer.setPixelRatio(CAPTURE ? 1 : Math.min(devicePixelRatio, 1.5, PHONE ? Math.sqrt(9e5 / (VW() * VH())) : 9)); renderer.setSize(VW(), VH(), false);
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 0.5;
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(num('fov', 50), innerWidth / innerHeight, 0.1, 20000);
+const camera = new THREE.PerspectiveCamera(num('fov', 50), VW() / VH(), 0.1, 20000);
 
 /* shared uniforms: every material reads the same wind, light and weather */
 const U = { uOff1: { value: new THREE.Vector2() }, uOff2: { value: new THREE.Vector2() }, uCloudOff: { value: new THREE.Vector2() }, uCover: { value: 0.5 }, uT: { value: 0 },
@@ -346,7 +356,7 @@ const clouds = new THREE.Mesh(new THREE.SphereGeometry(10000, 48, 24), cloudMat)
 const RNG = mulberry(SEED);
 const starGeo = new THREE.BufferGeometry(); { const p = [], s = []; for (let i = 0; i < 4000; i++) { const th = RNG() * TAU, y = RNG() * 0.97 + 0.03, r = Math.sqrt(1 - y * y); p.push(Math.cos(th) * r * 9000, y * 9000, Math.sin(th) * r * 9000); s.push(Math.pow(RNG(), 6) * 3 + 0.6); }
   starGeo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); starGeo.setAttribute('size', new THREE.Float32BufferAttribute(s, 1)); }
-const starMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uA: { value: 0 }, uK: { value: innerHeight / 1080 } },
+const starMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uA: { value: 0 }, uK: { value: VH() / 1080 } },
   vertexShader: `attribute float size; uniform float uK; varying float vS; void main(){ vS = size; gl_PointSize = (0.9 + size * 0.55) * uK; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position.z = gl_Position.w*0.9999; }`,
   fragmentShader: `uniform float uA; varying float vS; void main(){ float a = smoothstep(0.5,0.0,length(gl_PointCoord-0.5)); gl_FragColor = vec4(vec3(0.9,0.93,1.0)*(0.25+vS*0.42), a*uA); }` });
 scene.add(new THREE.Points(starGeo, starMat));
@@ -925,9 +935,9 @@ const rain = new THREE.LineSegments(rainGeo, mat(GL_NOISE + GL_FIELD + `attribut
 
 /* ================= post: depth of field from the real depth, bloom, lens dust, grain ================= */
 const PR = renderer.getPixelRatio();
-const baseRT = new THREE.WebGLRenderTarget(innerWidth * PR, innerHeight * PR, { type: THREE.HalfFloatType, samples: QUAL > 0 ? 4 : 0 });
-baseRT.depthTexture = new THREE.DepthTexture(innerWidth * PR, innerHeight * PR);
-const composer = new EffectComposer(renderer, baseRT); composer.setPixelRatio(PR); composer.setSize(innerWidth, innerHeight);
+const baseRT = new THREE.WebGLRenderTarget(VW() * PR, VH() * PR, { type: THREE.HalfFloatType, samples: PHONE ? 2 : QUAL > 0 ? 4 : 0 });
+baseRT.depthTexture = new THREE.DepthTexture(VW() * PR, VH() * PR);
+const composer = new EffectComposer(renderer, baseRT); composer.setPixelRatio(PR); composer.setSize(VW(), VH());
 composer.addPass(new RenderPass(scene, camera));
 class DofPass extends Pass { constructor() { super(); this.m = new THREE.ShaderMaterial({ uniforms: { tColor: { value: null }, tDepth: { value: null }, uRes: { value: new THREE.Vector2(1920, 1080) }, uNear: { value: 0.1 }, uFar: { value: 20000 }, uFocus: { value: 5 }, uAper: { value: 10 }, uMax: { value: 9 } },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
@@ -947,7 +957,7 @@ const fill = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uRes: { val
       if (fg > 1.0) { vec3 a = c.rgb; float w = 1.0, r = 1.2 + fg * 0.24; for (int i = 0; i < 16; i++) { float f = float(i) + 0.5, q = sqrt(f / 16.0) * r, g = f * 2.39996; vec4 t = texture2D(tDiffuse, vUv + vec2(cos(g), sin(g)) * q / uRes); a += t.rgb; w += 1.0; } gl_FragColor = vec4(a / w, 1.0); return; }
       float r = c.a * 0.24; if (r > 0.35) { vec3 a = c.rgb; float w = 1.0; for (int i = 0; i < 12; i++) { float f = float(i) + 0.5, q = sqrt(f / 12.0) * r * 1.5, g = f * 2.39996; vec4 t = texture2D(tDiffuse, vUv + vec2(cos(g), sin(g)) * q / uRes); float k = smoothstep(0.2, 0.7, abs(t.a) / c.a); a += t.rgb * k; w += k; } c.rgb = a / w; } gl_FragColor = vec4(c.rgb, 1.0); }` });
 composer.addPass(fill);
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.28, 0.55, 1.4); composer.addPass(bloom);
+const bloom = new UnrealBloomPass(new THREE.Vector2(VW() / 2, VH() / 2), 0.28, 0.55, 1.4); composer.addPass(bloom);
 const dustTex = (() => { const S = 1024, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), r = mulberry(SEED + 3); g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
   for (let i = 0; i < 900; i++) { const x = r() * S, y = r() * S, rr = 1 + Math.pow(r(), 4) * 18, a = 0.08 + r() * 0.3, gr = g.createRadialGradient(x, y, 0, x, y, rr);
     gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(0.7, `rgba(255,255,255,${a * 0.5})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill(); }
@@ -1113,8 +1123,10 @@ function render(t) {
   moon.position.copy(M.dir).multiplyScalar(8000); moon.visible = M.el > -2; moonMat.uniforms.uSunDir.value.copy(S.dir); moonMat.uniforms.uA.value = 1 - day * 0.7;
   // the shared state every material reads
   const P = camPose(t); camera.position.set(P.x, P.y, P.z); camera.rotation.set(0, 0, 0); camera.rotateY(P.yaw); camera.rotateX(P.pitch); camera.rotateZ(P.roll);
-  if (Math.abs(camera.fov - P.fov) > 1e-3) { camera.fov = P.fov; camera.updateProjectionMatrix(); } if (STAND) keyLight(t);
-  U.uPx.value = 2 * Math.tan(rad(P.fov) / 2) / renderer.domElement.height;
+  // held upright the frame is a narrow slot: open the lens until it is about as wide as it is on a square one, so a shot keeps its subject
+  const tall = (!CAPTURE || PHONE) && camera.aspect < 0.8 ? Math.min(1.05 / camera.aspect, Math.max(1, Math.tan(rad(39)) / Math.tan(rad(P.fov) / 2))) : 1, vfov = tall > 1 ? 2 * deg(Math.atan(Math.tan(rad(P.fov) / 2) * tall)) : P.fov;
+  if (Math.abs(camera.fov - vfov) > 1e-3) { camera.fov = vfov; camera.updateProjectionMatrix(); } if (STAND) keyLight(t);
+  U.uPx.value = 2 * Math.tan(rad(vfov) / 2) / renderer.domElement.height;
   U.uCam.value.copy(camera.position); U.uT.value = t % 10000; U.uW.value = WIND.W; U.uG.value = WIND.G; U.uWDir.value.set(WIND.dir[0], WIND.dir[1]);
   U.uOff1.value.set(WIND.off1[0], WIND.off1[1]); U.uOff2.value.set(WIND.off2[0], WIND.off2[1]); U.uCloudOff.value.set(WIND.cloud[0], WIND.cloud[1]); U.uCover.value = cover;
   U.uLay.value.set(WIND.lay[0], WIND.lay[1]); U.uSunDir.value.copy(S.dir);
@@ -1141,7 +1153,7 @@ function render(t) {
     lu.uAsp.value = camera.aspect; }
   // focus: slow racks between the grass at your feet and the far bog
   const rack = smooth(vn1(t * RATE / 80 + 5)), focus = P.focus || lerp(2.4, 90, Math.pow(rack, 1.8)), flen = mmOf(P.fov) / 1000; STATE.focus = focus; STATE.shot = P.shot; STATE.mm = mmOf(P.fov);
-  const du = dof.m.uniforms; du.uFocus.value = focus; du.uAper.value = flen * flen / P.N / 0.024 * renderer.domElement.height * 0.5; du.uMax.value = 15 * renderer.domElement.height / 1080; du.uNear.value = camera.near; du.uFar.value = camera.far; dof.enabled = fill.enabled = QUAL > 0; fill.uniforms.uRes.value.set(renderer.domElement.width, renderer.domElement.height);
+  const du = dof.m.uniforms; du.uFocus.value = focus; du.uAper.value = flen * flen / P.N / 0.024 * renderer.domElement.height * 0.5 / tall; du.uMax.value = 15 * renderer.domElement.height / 1080; du.uNear.value = camera.near; du.uFar.value = camera.far; dof.enabled = fill.enabled = QUAL > 0; fill.uniforms.uRes.value.set(renderer.domElement.width, renderer.domElement.height);
   bloom.strength = lerp(0.18, 0.3, night); grade.uniforms.uTime.value = t; grade.uniforms.uNight.value = night;
   composer.render();
   STATE.sunCloud = cloudAtDir(S.dir); STATE.sunOut = day * (1 - STATE.sunCloud) * sunUp; STATE.feet = speedAt(P.x - Math.sin(P.yaw) * 1.5, P.z - Math.cos(P.yaw) * 1.5); STATE.up = P.up;
@@ -1238,6 +1250,13 @@ function renderInfo() { infoEl.style.display = INFO ? 'block' : 'none'; if (!INF
   const upd = DATA.fetched ? hhmm(((DATA.fetched + OFF * 60000) / 3600000) % 24) : '—';
   const layM = Math.hypot(WIND.lay[0], WIND.lay[1]), layDir = (deg(Math.atan2(WIND.lay[0], -WIND.lay[1])) + 360) % 360;
   const mist = U.uMist.value > 0.08 ? ` · mist ${(U.uMist.value * 100).toFixed(0)}%` : '';
+  if (PHONE) { infoEl.innerHTML = `<b>MZTV · BOG STUDIES · INVERIN</b>
+${hhmm(S.hour)} · ${phase} · ${sunTxt}
+wind ${SM.wind.toFixed(1)} m/s from ${compass(SM.windDir)} · gusts ${SM.gust.toFixed(0)}
+${SM.temp.toFixed(0)} °C · cloud ${SM.cloud.toFixed(0)}%${SM.precip > 0.05 ? ' · rain ' + SM.precip.toFixed(1) + ' mm' : ''}${mist}
+${seasonWords(S.doy)}
+${S.shot ? `MZ.CAM · ${S.shot.label} · ${S.mm.toFixed(0)} mm` : ''}
+<span class="hint">${DATA.fetched ? 'live weather · ' : ''}tap to hide or show this</span>`; return; }
   infoEl.innerHTML = `<b>MZTV · BIT FIELD 023 · BOG STUDIES · INVERIN</b>
 ${SITE.name} ${hhmm(S.hour)} · ${phase} · sun ${S.sun.el.toFixed(0)}° · ${sunTxt}
 wind ${SM.wind.toFixed(1)} m/s from ${compass(SM.windDir)} · gusts ${SM.gust.toFixed(0)} · at your feet now ${S.feet.toFixed(1)} m/s
@@ -1258,11 +1277,14 @@ wind + light + water → what MZ.CAM looks at; it cuts as a gust reaches the len
 cloud → cover and moving cloud shadows · rain → streaks, patter, pools stippled
 humidity + dew point in still air → mist in the hollows · date → the bog's colour
 <span style="opacity:.7">data: ${DATA.src} · Inverin ${SITE.lat.toFixed(2)}N ${Math.abs(SITE.lon).toFixed(2)}W · updated ${upd}</span>`; }
-addEventListener('keydown', e => { if (e.key === 'i') { INFO = !INFO; renderInfo(); } });
+const flipInfo = () => { INFO = !INFO; renderInfo(); };
+addEventListener('keydown', e => { if (e.key === 'i') flipInfo(); });
+addEventListener('click', e => { if (!e.target.closest('#go')) flipInfo(); });   // a tap anywhere
 
 /* ================= boot ================= */
-function onResize() { renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+function onResize() { const w = VW(), h = VH(); renderer.setSize(w, h, false); composer.setSize(w, h); starMat.uniforms.uK.value = h / 1080; camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', () => { if (!CAPTURE) onResize(); });
+addEventListener('orientationchange', () => { for (const ms of [150, 600]) setTimeout(() => { if (!CAPTURE) onResize(); }, ms); });   // iOS reports the new size late
 renderer.domElement.addEventListener('webglcontextlost', e => e.preventDefault());
 if (!CAPTURE && !Q.has('data')) { await Promise.race([refreshData(), new Promise(r => setTimeout(r, 6000))]); setInterval(refreshData, 15 * 60 * 1000); }
 render(0); renderInfo();
@@ -1273,9 +1295,11 @@ if (!CAPTURE) {
   // following the wind when the tab is in the background.
   const START = performance.now(); let infoAcc = 0; const now = () => (performance.now() - START) / 1000;
   // if the machine cannot keep up, give up shadow refresh first, then pixels (only when quality was not set by hand)
-  let ft = 0, lt = 0, slow = 0, step = 0; const pace = n => { const d = n - lt; lt = n; if (Q.has('q') || document.hidden || d > 0.5 || n < 8) return; ft += (d - ft) * 0.05; slow = ft > 0.036 ? slow + d : 0;
-    if (slow > 5 && step < 4) { step++; slow = 0; if (step < 3) SHD.every = step + 1; else { const r = renderer.getPixelRatio() * 0.8; renderer.setPixelRatio(r); composer.setPixelRatio(r); onResize(); } console.log('BOG: easing quality, step ' + step); } };
-  const loop = () => { const n = now(); pace(n); render(n); if (++infoAcc > 15) { infoAcc = 0; renderInfo(); } requestAnimationFrame(loop); };
+  if (PHONE) SHD.every = 2;
+  let ft = 0, lt = 0, slow = 0, step = 0; const pace = n => { const d = n - lt; lt = n; if (Q.has('q') || document.hidden || d > (PHONE ? 2 : 0.5) || n < (PHONE ? 5 : 8)) return; ft += (d - ft) * 0.05; slow = ft > (PHONE ? 0.045 : 0.036) ? slow + d : 0;
+    if (slow > (PHONE ? 2 : 5) && step < (PHONE ? 6 : 4)) { step++; slow = 0; if (step < 3) SHD.every = step + 1; else { const r = renderer.getPixelRatio() * 0.8; renderer.setPixelRatio(r); composer.setPixelRatio(r); onResize(); } console.log('BOG: easing quality, step ' + step); } };
+  let drawn = -1;   // a phone runs at 30 frames, to stay cool
+  const loop = () => { const n = now(); if (PHONE && n - drawn < 0.030) { requestAnimationFrame(loop); return; } drawn = n; pace(n); render(n); if (++infoAcc > (PHONE ? 8 : 15)) { infoAcc = 0; renderInfo(); } requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   setInterval(() => { if (AU.ctx && AU.ctx.state === 'running') audioTick(now(), AU.ctx.currentTime); }, 100);
   setInterval(saveLay, 60000);
@@ -1287,7 +1311,7 @@ if (!CAPTURE) {
     if (pk > 0.6) { trimDb = Math.max(-12, trimDb - 1.5); quiet = 0; } else if (pk < 0.3) { if (++quiet > 40) { trimDb = Math.min(0, trimDb + 0.5); quiet = 30; } } else quiet = 0;
     g.trim.gain.setTargetAtTime(Math.pow(10, trimDb / 20), AU.ctx.currentTime, 0.15); AU.trimDb = trimDb; AU.peak = pk; }, 250);
   const go = document.getElementById('go');
-  if (!MUTE) { startAudio(); setTimeout(() => { if (!AU.ctx || AU.ctx.state !== 'running') { go.hidden = false; go.onclick = async () => { go.hidden = true; await AU.ctx.resume(); }; } }, 800); }
+  if (!MUTE) { startAudio(); setTimeout(() => { if (!AU.ctx || AU.ctx.state !== 'running') { go.hidden = false; if (PHONE) go.textContent = '▶ TAP FOR SOUND'; go.onclick = async () => { go.hidden = true; await AU.ctx.resume(); }; } }, 800); }
 }
 </script>
 </body>
